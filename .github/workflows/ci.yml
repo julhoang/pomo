@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test timer logic
+        run: Scripts/test.sh
+      - name: Build and verify the app
+        run: Scripts/build-app.sh --no-install
+      - name: Check native windows
+        run: |
+          if [[ "$(stat -f %Su /dev/console)" == "$(whoami)" ]]; then
+            dist/Pomo.app/Contents/MacOS/Pomo --smoke
+          else
+            echo "::notice::Skipping native checks because there is no active desktop session."
+          fi

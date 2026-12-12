@@ -67,6 +67,8 @@ On a Mac with multiple displays, check the other display’s menu bar. If the me
 
 ## Installation
 
+If you used a development build with the identifier `app.pomo.mac`, finish your timer and quit that copy before upgrading. The public build uses `io.github.julhoang.pomo` and starts with fresh preferences. Reconfigure your presets, shortcuts, and launch at login after the upgrade.
+
 Requires **macOS 13 or later**.
 
 Run `Scripts/build-app.sh` from the project root to build, sign and install the release in `/Applications/Pomo.app`. The script verifies the staged copy before replacing an existing Pomo bundle. It leaves running apps alone. Quit any running copy and open **Pomo** from **Applications** in Finder to use the update.
@@ -79,4 +81,4 @@ Use `Scripts/build-app.sh --no-install` for a release in `dist/Pomo.app` only. D
 
 Run `Scripts/test.sh` for timer logic. After building, run `dist/Pomo.app/Contents/MacOS/Pomo --smoke` for native window checks. Smoke tests use an offscreen button and never register a menu bar item. Screenshot mode (`--render DIRECTORY`) also skips registration.
 
-For normal use, launch from Finder. Running the executable directly or using `swift run Pomo` from a host like Orca can cause Control Center to group Pomo under that host. Builds and checks leave existing Control Center preferences untouched.
+For normal use, launch from Finder. Running the executable directly or using `swift run Pomo` from a development host can cause Control Center to group Pomo under that host. Builds and checks leave existing Control Center preferences untouched.

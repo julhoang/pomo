@@ -9,7 +9,10 @@ let applications = URL(fileURLWithPath: "/Applications", isDirectory: true)
 let destination = applications.appendingPathComponent("Pomo.app")
 let force = CommandLine.arguments.dropFirst().contains("--force")
 
-func quitInstalledPomo() throws {
+let bundleID = "io.github.julhoang.pomo"
+let developmentID = "app.pomo.mac"
+
+func quitInstalledPomo(identifier: String) throws {
     func waitForExit(_ app: NSRunningApplication) -> Bool {
         let deadline = Date().addingTimeInterval(3)
         while !app.isTerminated && deadline.timeIntervalSinceNow > 0 {
@@ -18,7 +21,7 @@ func quitInstalledPomo() throws {
         return app.isTerminated
     }
 
-    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "app.pomo.mac")
+    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
     for app in apps where app.bundleURL?.standardizedFileURL.path == destination.path {
         print("Quitting \(destination.path)…")
         app.terminate()
@@ -31,13 +34,15 @@ func quitInstalledPomo() throws {
     }
 }
 
-func checkIdentity(_ app: URL) throws {
+func checkedIdentifier(_ app: URL, allowDevelopment: Bool = false) throws -> String {
     let info = app.appendingPathComponent("Contents/Info.plist")
     let data = try Data(contentsOf: info)
     let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
-    guard plist?["CFBundleIdentifier"] as? String == "app.pomo.mac" else {
+    guard let identifier = plist?["CFBundleIdentifier"] as? String,
+          identifier == bundleID || (allowDevelopment && identifier == developmentID) else {
         throw InstallError("Unexpected bundle identifier at \(app.path)")
     }
+    return identifier
 }
 
 struct InstallError: LocalizedError {
@@ -46,7 +51,7 @@ struct InstallError: LocalizedError {
 }
 
 do {
-    try checkIdentity(source)
+    _ = try checkedIdentifier(source)
     let staging = applications.appendingPathComponent(".pomo-install-\(UUID().uuidString)")
     try files.createDirectory(at: staging, withIntermediateDirectories: false)
     defer { try? files.removeItem(at: staging) }
@@ -63,8 +68,8 @@ do {
         guard try destination.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else {
             throw InstallError("Refusing to replace a symlink at \(destination.path)")
         }
-        try checkIdentity(destination)
-        if force { try quitInstalledPomo() }
+        let installedID = try checkedIdentifier(destination, allowDevelopment: true)
+        if force { try quitInstalledPomo(identifier: installedID) }
         guard renamex_np(candidate.path, destination.path, UInt32(RENAME_SWAP)) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }

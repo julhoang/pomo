@@ -47,3 +47,9 @@ The script builds Pomo and installs it in **Applications**, replacing any previo
 When time’s up, choose **Stop**, **Restart**, or **+5 min**. Open **… → Settings** to change your presets, alarm volume, or global shortcut.
 
 [Explore the floating display](USER_GUIDE.md#floating-display) · [Customize Pomo](USER_GUIDE.md#settings) · [Troubleshoot the menu bar](USER_GUIDE.md#cant-find-the-timer)
+
+## Project
+
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · [![CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml/badge.svg)](https://github.com/julhoang/pomo/actions/workflows/ci.yml)
+
+Pomo is released under the [MIT License](LICENSE). The bundled Inter font is distributed under the [SIL Open Font License](Sources/Pomo/Fonts/LICENSES.txt).

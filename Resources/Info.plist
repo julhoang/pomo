@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key><string>Pomo</string>
-    <key>CFBundleIdentifier</key><string>app.pomo.mac</string>
+    <key>CFBundleIdentifier</key><string>io.github.julhoang.pomo</string>
     <key>CFBundleName</key><string>Pomo</string>
     <key>CFBundleDisplayName</key><string>Pomo</string>
     <key>CFBundlePackageType</key><string>APPL</string>
