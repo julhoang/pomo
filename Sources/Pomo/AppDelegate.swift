@@ -70,7 +70,11 @@ final class TimerPanel: NSPanel {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private lazy var benchmarkSuite = "io.github.julhoang.pomo.benchmark." + UUID().uuidString
     lazy var store: TimerStore = {
+        if benchmarking {
+            return TimerStore(defaults: ValidationDefaults.make(benchmarkSuite), soundPlaybackEnabled: false)
+        }
         if CommandLine.arguments.contains("--smoke") {
             let defaults = ValidationDefaults.make("app.pomo.smoke")
             return TimerStore(defaults: defaults, restore: false)
@@ -91,7 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var floatingPresented = false
     private var visibilityVersions: [ObjectIdentifier: Int] = [:]
     private var appDefaults: UserDefaults {
-        CommandLine.arguments.contains("--smoke") ? UserDefaults(suiteName: "app.pomo.smoke")! : .standard
+        if benchmarking { return UserDefaults(suiteName: benchmarkSuite)! }
+        return CommandLine.arguments.contains("--smoke") ? UserDefaults(suiteName: "app.pomo.smoke")! : .standard
     }
     private var item: NSStatusItem?
     private var statusButton: NSButton?
@@ -181,6 +186,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(revealTimer), name: .showPomo, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
         refresh()
+        if benchmarking {
+            TimerBenchmark.run(store)
+            NSApp.terminate(nil)
+            return
+        }
         if CommandLine.arguments.contains("--smoke") {
             runSmokeChecks()
             NSApp.terminate(nil)
@@ -571,6 +581,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store.persist()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        if benchmarking { appDefaults.removePersistentDomain(forName: benchmarkSuite) }
         if CommandLine.arguments.contains("--smoke") { appDefaults.removePersistentDomain(forName: "app.pomo.smoke") }
     }
 

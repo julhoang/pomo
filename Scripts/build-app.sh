@@ -17,6 +17,7 @@ if [[ "$force" == yes && ( "$configuration" != release || "$install" != yes ) ]]
     echo "--force requires a release install and cannot be combined with debug or --no-install." >&2
     exit 2
 fi
+SECONDS=0
 swift build -c "$configuration" --product Pomo --disable-sandbox
 binary_directory="$(swift build -c "$configuration" --show-bin-path)"
 app="dist/Pomo.app"
@@ -32,6 +33,7 @@ python3 Scripts/generate-assets.py "$app/Contents/Resources"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 echo "Built $PWD/$app"
+python3 Scripts/performance.py "$configuration" --seconds "$SECONDS"
 
 # Never launch the menu bar process from a build or test host.
 if [[ "$configuration" == release && "$install" == yes ]]; then

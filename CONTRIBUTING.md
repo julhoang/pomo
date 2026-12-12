@@ -43,3 +43,27 @@ Scripts/build-dmg.sh v1.0.0
 ```
 
 The release build sends the signed app and disk image to Apple for notarization. It staples both tickets and checks Gatekeeper before writing the final disk image. After a successful run, test the drag-to-Applications installation on a clean Mac. Attach only the verified release DMG and its matching checksum to the corresponding GitHub release.
+
+## Performance reports
+
+Open a [CI run](https://github.com/julhoang/pomo/actions/workflows/ci.yml) to see the performance table. Download the **pomo-performance** artifact for the Markdown report, current measurements, rolling history, and published DMG sizes. The workflow runs on pull requests, pushes to main, published releases, and manual runs.
+
+To measure locally, close heavy workloads and run these commands on a logged-in Mac.
+
+```sh
+Scripts/build-app.sh --no-install
+python3 Scripts/performance.py benchmark
+```
+
+Use `--samples 1` for a quick check. The default takes the median of three fresh processes. Results stay in `dist/performance/`. Every app build and DMG package also records size and elapsed build time automatically. Local debug builds, release builds, previews, and notarized images have separate histories. Local measurements never leave your Mac.
+
+### Reading the results
+
+- **App size** sums file lengths in the single-architecture bundle. **DMG size** measures the compressed universal image. Release reports use actual GitHub assets. Attach the image to the draft before publishing so the release check can see it. Later uploads appear on the next workflow run.
+- **Startup** spans process launch through initialization with a stand-in status button. It excludes opening the panel. Each benchmark uses isolated preferences, a muted timer, and no global shortcut.
+- **CPU and interrupt wakeups** cover five seconds each while idle, running, and paused, after one second of settling per state. The panel stays hidden. CPU uses 100% for one core. Wakeups are a proxy for activity, not a battery measurement.
+- **Peak RSS** covers the process lifetime. **Expiry error** measures the absolute difference between the deadline of a two-second timer and the actual completion callback. Headless runners omit runtime measurements.
+
+CI compares with the most recent retained successful main build on the same architecture and macOS major version. Each artifact carries up to 1,000 records and expires after 90 days. The first run without history establishes a baseline. A release compares its DMG with the previous release containing a DMG when both have one image each.
+
+CI warns at 10% size growth and fails at 25%. Runtime warnings start at 15% for peak memory (at least 1 MiB), 20% for startup (at least 10 ms), and 25% for CPU (at least 0.1 percentage points). Recheck runtime warnings on the same Mac before drawing conclusions. A release check runs after publication and cannot prevent a release from going live.

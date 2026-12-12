@@ -34,6 +34,7 @@ mkdir "$work/source" "$work/image" "$work/mount"
 git archive "$commit" | tar -x -C "$work/source"
 app="$work/image/Pomo.app"
 dmg="$work/$name.dmg"
+SECONDS=0
 echo "Packaging $1 ($commit)"
 (
     cd "$work/source"
@@ -91,3 +92,4 @@ mounted=no
 mv "$dmg" "dist/$name.dmg"
 (cd dist && shasum -a 256 "$name.dmg" > "$name.dmg.sha256")
 echo "Verified dist/$name.dmg"
+python3 Scripts/performance.py dmg --image "dist/$name.dmg" --tag "$1" --seconds "$SECONDS"

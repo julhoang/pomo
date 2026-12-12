@@ -5,7 +5,8 @@ extension Notification.Name {
 }
 
 let application = NSApplication.shared
-let validationMode = CommandLine.arguments.contains("--smoke") || CommandLine.arguments.contains("--render")
+let benchmarking = CommandLine.arguments.contains("--benchmark")
+let validationMode = benchmarking || CommandLine.arguments.contains("--smoke") || CommandLine.arguments.contains("--render")
 if !validationMode,
    let existing = NSRunningApplication.runningApplications(withBundleIdentifier: "io.github.julhoang.pomo")
     .first(where: { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }) {
