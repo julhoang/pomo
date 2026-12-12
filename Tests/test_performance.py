@@ -37,6 +37,15 @@ class Reports(unittest.TestCase):
         self.assertIsNone(perf.package_pair(images, "v4"))
         self.assertIsNone(perf.package_pair(images + [images[-1]], "v2"))
 
+    def test_quick_sample_is_not_a_full_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(perf, "ROOT", Path(tmp)):
+            perf.record("benchmark", {"launch_ms": 100}, "full", samples=3)
+            perf.record("benchmark", {"launch_ms": 50}, "quick", samples=1)
+            perf.record("benchmark", {"launch_ms": 105}, "next", samples=3)
+            report = (Path(tmp) / "benchmark/summary.md").read_text()
+            self.assertIn("Baseline: full", report)
+            self.assertNotIn("⚠️", report)
+
     def test_history_and_first_run(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(perf, "ROOT", Path(tmp)):
             self.assertFalse(perf.record("ci", {"app_bytes": 100}, "abc"))

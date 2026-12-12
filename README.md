@@ -58,6 +58,6 @@ When time’s up, choose **Stop**, **Restart**, or **+5 min**. Open **… → Se
 
 ## Project
 
-[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · [![CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml/badge.svg)](https://github.com/julhoang/pomo/actions/workflows/ci.yml)
+[Contributing](CONTRIBUTING.md) · [Performance reports](CONTRIBUTING.md#performance-reports) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · [![CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml/badge.svg)](https://github.com/julhoang/pomo/actions/workflows/ci.yml)
 
 Pomo is released under the [MIT License](LICENSE). The bundled Inter font is distributed under the [SIL Open Font License](Sources/Pomo/Fonts/LICENSES.txt).

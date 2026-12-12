@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import select
 import statistics
 import subprocess
 import time
@@ -30,6 +31,8 @@ def benchmark():
     with subprocess.Popen([str(APP / "Contents/MacOS/Pomo"), "--benchmark"],
                           stdout=subprocess.PIPE, text=True) as process:
         try:
+            if not select.select([process.stdout], [], [], 30)[0]:
+                raise TimeoutError("Pomo startup exceeded 30 seconds")
             if process.stdout.readline().strip() != "POMO_READY":
                 raise RuntimeError("Pomo did not signal readiness")
             launch = (time.monotonic() - start) * 1000
@@ -60,7 +63,9 @@ def compare(current, previous):
         delta = "—"
         if old is not None:
             growth = (new - old) * 100 / old if old else None
-            delta = f"{growth:+.1f}%" if growth is not None else display(key, new - old)
+            delta = display(key, new - old) if growth is None else f"{growth:+.1f}%"
+            if delta == "-0.0%":
+                delta = "0.0%"
             error = key.endswith("_bytes") and growth is not None and growth >= 25
             warn = threshold and new - old >= floor and (growth is None or growth >= threshold)
             if error or warn:
@@ -99,7 +104,8 @@ def record(kind, metrics, revision, samples=0, ci=False):
     directory = ROOT / kind
     history = read(directory / "history.json", [])
     host = f"{platform.machine()} macOS {platform.mac_ver()[0].split('.')[0]}"
-    comparable = [x for x in reversed(history) if x["host"] == host]
+    comparable = [x for x in reversed(history)
+                  if x["host"] == host and x["samples"] == samples]
     previous = comparable[0] if comparable else None
     row = dict(host=host, revision=revision, samples=samples, metrics=metrics,
                timestamp=datetime.now(timezone.utc).isoformat())
@@ -111,7 +117,7 @@ def record(kind, metrics, revision, samples=0, ci=False):
     if previous:
         lines += ["Baseline: " + previous["revision"] + " · " + previous["timestamp"][:10]]
     else:
-        lines += ["First measurement for this host. No comparison yet."]
+        lines += ["No matching baseline for this platform and sample count yet."]
     table, failed = compare(metrics, previous["metrics"] if previous else {})
     lines += [""] + table
     if ci:
@@ -170,7 +176,10 @@ def main():
         metrics["dmg_bytes"] = args.image.stat().st_size
         kind = "preview" if "preview" in args.image.name else "notarized"
     elif kind == "ci":
-        metrics.update(read(ROOT / "release/current.json", {})["metrics"])
+        build = read(ROOT / "release/current.json", None)
+        if not build:
+            parser.error("Run Scripts/build-app.sh --no-install before the CI report")
+        metrics.update(build["metrics"])
     else:
         metrics["app_bytes"] = sum(p.stat().st_size for p in APP.rglob("*") if p.is_file())
     if args.seconds is not None:
