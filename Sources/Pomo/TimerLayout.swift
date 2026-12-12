@@ -2,6 +2,7 @@ import Foundation
 
 /// Layout for the compact menu bar panel.
 enum TimerLayout {
+    static let panelCornerRadius: CGFloat = 16
     static let panelSize = panelSize(expanded: false)
     static func panelSize(expanded: Bool) -> CGSize {
         CGSize(width: 320, height: expanded ? 130 : 108)

@@ -3,6 +3,7 @@ import SwiftUI
 
 enum PomoMotion {
     static let controlSwapDuration = 0.48
+    static let panelResizeDuration = 0.26
     static let windowFadeDuration = 0.12
     static let rulerDuration = 0.16
 }

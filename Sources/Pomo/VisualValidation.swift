@@ -74,7 +74,7 @@ enum VisualValidation {
 
     private static func motionSnapshots(store: TimerStore, directory: String) {
         store.cancel(); store.select(270)
-        let host = NSHostingView(rootView:
+        let host = TimerPanelHostingView(rootView:
             TimerPanelView(store: store, preferences: {}, close: {})
                 .environment(\.colorScheme, .light)
                 .background(Color(white: 0.97))
@@ -102,7 +102,13 @@ enum VisualValidation {
     }
 
     private static func snapshot<V: View>(_ view: V, size: NSSize, dark: Bool, path: String) {
-        let host = NSHostingView(rootView: view.environment(\.colorScheme, dark ? .dark : .light))
+        let root = view.environment(\.colorScheme, dark ? .dark : .light)
+        let host: NSView
+        if view is TimerPanelView {
+            host = TimerPanelHostingView(rootView: root)
+        } else {
+            host = NSHostingView(rootView: root)
+        }
         host.frame = NSRect(origin: .zero, size: size)
         host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)

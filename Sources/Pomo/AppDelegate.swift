@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         return TimerStore()
     }()
+    private var animatePanelResizeDuringValidation = false
     private var normalLaunch = false
     private var statusSignature = ""
     private var panelPresented = false
@@ -241,7 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // and release them after dismissal to avoid background SwiftUI work.
         guard window.contentView == nil else { return }
         if window === panel {
-            window.contentView = NSHostingView(rootView: TimerPanelView(store: store, preferences: { [weak self] in
+            window.contentView = TimerPanelHostingView(rootView: TimerPanelView(store: store, preferences: { [weak self] in
                 self?.showPreferences()
             }, close: { [weak self] in self?.hidePanel() }, resize: { [weak self] size in
                 self?.resizePanel(to: size)
@@ -261,10 +262,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         var frame = panel.frame
         frame.origin.y += frame.height - size.height
         frame.size = size
-        if panelPresented && !CommandLine.arguments.contains("--smoke")
-            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        let animate = panelPresented && (animatePanelResizeDuringValidation ||
+            (!CommandLine.arguments.contains("--smoke") && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion))
+        if animate {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.26
+                context.duration = PomoMotion.panelResizeDuration
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
                 panel.animator().setFrame(frame, display: true)
             }
@@ -541,6 +543,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         precondition(panel.frame.size == TimerLayout.panelSize)
         precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished))
         precondition(NSScreen.screens.contains { $0.visibleFrame.contains(panel.frame) })
+        PanelResizeValidation.run(panel: panel)
+        animatePanelResizeDuringValidation = true
+        PanelResizeValidation.run(panel: panel)
+        animatePanelResizeDuringValidation = false
         hidePanel(animated: false)
         precondition(panel.contentView == nil)
         store.select(60); store.primary()

@@ -25,7 +25,7 @@ struct TimerPanelView: View {
     private var secondary: Color { dark ? Color(white: 0.73) : Color(red: 0.29, green: 0.278, blue: 0.251) }
     private var surface: Color { dark ? Color.white.opacity(0.08) : Color.white.opacity(0.6) }
     private var outline: Color { ink.opacity(store.contrast ? 0.45 : 0.1) }
-    private var motion: Animation? { reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.26) }
+    private var motion: Animation? { reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: PomoMotion.panelResizeDuration) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -42,7 +42,9 @@ struct TimerPanelView: View {
             controls.padding(.top, 8)
         }
         .padding(16)
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .animation(motion, value: expanded)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: store.phase)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         .foregroundColor(ink)
         .background {
             ZStack {
@@ -57,13 +59,6 @@ struct TimerPanelView: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.white.opacity(dark ? 0.18 : 0.55), lineWidth: 1)
-        }
-        .animation(motion, value: expanded)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: store.phase)
         .onAppear { draft = initialInput; resize(size); inputFocused = idle }
         .onChange(of: expanded) { _ in resize(size) }
         .onChange(of: store.phase) { phase in
