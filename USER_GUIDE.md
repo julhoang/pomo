@@ -71,7 +71,9 @@ Requires **macOS 13 or later**.
 
 Run `Scripts/build-app.sh` from the project root to build, sign and install the release in `/Applications/Pomo.app`. The script verifies the staged copy before replacing an existing Pomo bundle. It leaves running apps alone. Quit any running copy and open **Pomo** from **Applications** in Finder to use the update.
 
-Use `Scripts/build-app.sh --no-install` for a release in `dist/Pomo.app` only. Debug builds (`Scripts/build-app.sh debug`) also stay in `dist`.
+Use `Scripts/build-app.sh --force` to quit the installed copy after the new build passes verification. If Pomo hasn’t quit after three seconds, the installer forces it to close before replacing it. Reopen Pomo from Applications in Finder.
+
+Use `Scripts/build-app.sh --no-install` for a release in `dist/Pomo.app` only. Debug builds (`Scripts/build-app.sh debug`) also stay in `dist`. Neither option works with `--force`.
 
 ### Development checks
 

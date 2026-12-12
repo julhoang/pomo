@@ -1,3 +1,4 @@
+import AppKit
 import Darwin
 import Foundation
 
@@ -6,6 +7,29 @@ let files = FileManager.default
 let source = URL(fileURLWithPath: "dist/Pomo.app")
 let applications = URL(fileURLWithPath: "/Applications", isDirectory: true)
 let destination = applications.appendingPathComponent("Pomo.app")
+let force = CommandLine.arguments.dropFirst().contains("--force")
+
+func quitInstalledPomo() throws {
+    func waitForExit(_ app: NSRunningApplication) -> Bool {
+        let deadline = Date().addingTimeInterval(3)
+        while !app.isTerminated && deadline.timeIntervalSinceNow > 0 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        return app.isTerminated
+    }
+
+    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "app.pomo.mac")
+    for app in apps where app.bundleURL?.standardizedFileURL.path == destination.path {
+        print("Quitting \(destination.path)…")
+        app.terminate()
+        if !waitForExit(app) {
+            app.forceTerminate()
+            guard waitForExit(app) else {
+                throw InstallError("Pomo is still running. Quit it and retry.")
+            }
+        }
+    }
+}
 
 func checkIdentity(_ app: URL) throws {
     let info = app.appendingPathComponent("Contents/Info.plist")
@@ -40,13 +64,15 @@ do {
             throw InstallError("Refusing to replace a symlink at \(destination.path)")
         }
         try checkIdentity(destination)
+        if force { try quitInstalledPomo() }
         guard renamex_np(candidate.path, destination.path, UInt32(RENAME_SWAP)) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
     } else {
         try files.moveItem(at: candidate, to: destination)
     }
-    print("Installed \(destination.path). If Pomo is running, quit and reopen it from Finder.")
+    let nextStep = force ? "Open Pomo from Finder." : "If Pomo is running, quit and reopen it from Finder."
+    print("Installed \(destination.path). \(nextStep)")
 } catch {
     fputs("Could not install Pomo: \(error.localizedDescription)\n", stderr)
     exit(1)

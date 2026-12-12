@@ -4,13 +4,19 @@ cd "$(dirname "$0")/.."
 
 configuration=release
 install=yes
+force=no
 for argument in "$@"; do
     case "$argument" in
         debug|release) configuration="$argument" ;;
         --no-install) install=no ;;
-        *) echo "Usage: $0 [release|debug] [--no-install]" >&2; exit 2 ;;
+        --force) force=yes ;;
+        *) echo "Usage: $0 [release|debug] [--no-install | --force]" >&2; exit 2 ;;
     esac
 done
+if [[ "$force" == yes && ( "$configuration" != release || "$install" != yes ) ]]; then
+    echo "--force requires a release install and cannot be combined with debug or --no-install." >&2
+    exit 2
+fi
 swift build -c "$configuration" --product Pomo --disable-sandbox
 binary_directory="$(swift build -c "$configuration" --show-bin-path)"
 app="dist/Pomo.app"
@@ -29,5 +35,9 @@ echo "Built $PWD/$app"
 
 # Never launch the menu bar process from a build or test host.
 if [[ "$configuration" == release && "$install" == yes ]]; then
-    swift Scripts/install-app.swift
+    if [[ "$force" == yes ]]; then
+        swift Scripts/install-app.swift --force
+    else
+        swift Scripts/install-app.swift
+    fi
 fi
