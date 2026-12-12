@@ -32,7 +32,7 @@ For normal use, launch from Finder. Running the executable directly or using `sw
 2. Type a time, such as `25s`, `10m`, `1h30` or `until 3pm`.
 3. Press **Return** or click **Start**. A preset or the recent-duration pill starts immediately.
 
-You can type minutes such as `25`, `90` or `1.5`, or a time such as `04:32` (4 minutes, 32 seconds) or `1:30:00` (1 hour, 30 minutes). Typed durations support one second through seven days. Press **Return** to start or **Escape** to clear the input. The hint previews the duration and end time.
+You can type minutes such as `25`, `90` or `1.5`, or a time such as `04:32` (4 minutes, 32 seconds) or `1:30:00` (1 hour, 30 minutes). Typed durations support one second through seven days. Press **Return** to start or **Escape** to close the panel. The hint previews the duration and end time.
 
 Use **Pause** to stop the countdown temporarily and **Resume** to continue. **Restart** runs the original duration again; **Cancel** returns to time entry. A progress bar tracks elapsed time.
 
@@ -68,7 +68,7 @@ Move the app to Applications before enabling launch at login. macOS may ask you 
 | **⌘ ,** | Open Settings. |
 | **⌘ Q** | Quit Pomo. |
 | **Return** | Start a typed duration. |
-| **Escape** | Clear time entry, or close the panel when empty. |
+| **Escape** | Close the timer panel and discard any draft. A running timer continues. |
 
 ## Can’t find the timer?
 

@@ -12,21 +12,23 @@ enum VisualValidation {
             let store = TimerStore(defaults: defaults, restore: false)
             store.volume = 0
             store.select(3600)
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: true, path: directory + "/idle-dark.png")
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/idle-light.png")
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}, initialInput: "1h30"), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/input-light.png")
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}, initialInput: "coffee"), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/invalid-input-light.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: true, path: directory + "/idle-dark.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/idle-light.png")
+            snapshot(TimerPanelView(store: store, preferences: {}, initialInput: "1h30"), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/input-light.png")
+            snapshot(TimerPanelView(store: store, preferences: {}, initialInput: "coffee"), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/invalid-input-light.png")
+            snapshot(TimerPanelView(store: store, preferences: {}, initialInput: "coffee"), size: TimerLayout.panelSize(expanded: true), dark: true, path: directory + "/invalid-input-dark.png")
             store.select(272)
             store.primary()
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/running-light.png")
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: true, path: directory + "/running-dark.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/running-light.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: true, path: directory + "/running-dark.png")
             snapshot(FloatingTimerView(store: store, showTimer: {}), size: TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize), dark: false, path: directory + "/floating.png")
             store.primary()
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: true, path: directory + "/paused-dark.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: true, path: directory + "/paused-dark.png")
             snapshot(FloatingTimerView(store: store, showTimer: {}), size: TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize), dark: false, path: directory + "/floating-paused.png")
             store.primary()
             store.tick(at: Date().addingTimeInterval(300))
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/finished-light.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/finished-light.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: true), dark: true, path: directory + "/finished-dark.png")
             snapshot(FloatingTimerView(store: store, showTimer: {}), size: TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: true), dark: false, path: directory + "/floating-finished.png")
             for pointSize in [20.0, 72] {
                 store.setFloatingFontSize(pointSize)
@@ -57,14 +59,14 @@ enum VisualValidation {
             let normalPresets = store.presets
             store.presets = [10080, 10080, 10080, 10080]
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-long-presets.png")
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/panel-long-presets.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/panel-long-presets.png")
             store.presets = [5, nil, 25, nil]
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-optional-presets.png")
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize, dark: false, path: directory + "/panel-optional-presets.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize, dark: false, path: directory + "/panel-optional-presets.png")
             store.presets = [nil, nil, nil, nil]
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize, dark: false, path: directory + "/panel-no-presets.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize, dark: false, path: directory + "/panel-no-presets.png")
             store.presets = [nil, nil, nil, 45]
-            snapshot(TimerPanelView(store: store, preferences: {}, close: {}), size: TimerLayout.panelSize, dark: false, path: directory + "/panel-fourth-preset-only.png")
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize, dark: false, path: directory + "/panel-fourth-preset-only.png")
             store.presets = normalPresets
             motionSnapshots(store: store, directory: directory)
             defaults.removePersistentDomain(forName: "app.pomo.visual-validation")
@@ -75,7 +77,7 @@ enum VisualValidation {
     private static func motionSnapshots(store: TimerStore, directory: String) {
         store.cancel(); store.select(270)
         let host = TimerPanelHostingView(rootView:
-            TimerPanelView(store: store, preferences: {}, close: {})
+            TimerPanelView(store: store, preferences: {})
                 .environment(\.colorScheme, .light)
                 .background(Color(white: 0.97))
         )

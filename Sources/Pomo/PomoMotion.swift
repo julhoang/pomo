@@ -4,6 +4,7 @@ import SwiftUI
 enum PomoMotion {
     static let controlSwapDuration = 0.48
     static let panelResizeDuration = 0.26
+    static let panelCollapseDuration = 0.16
     static let windowFadeDuration = 0.12
     static let rulerDuration = 0.16
 }
@@ -23,6 +24,14 @@ private struct DefocusedControl: AnimatableModifier {
 }
 
 extension AnyTransition {
+    static func popoverSwap(y: CGFloat, delay: Double, reduced: Bool) -> AnyTransition {
+        guard !reduced else { return .identity }
+        let slide = AnyTransition.offset(y: y).animation(.easeOut(duration: 0.24).delay(delay))
+        let fade = AnyTransition.opacity.animation(.easeOut(duration: 0.2).delay(delay))
+        return .asymmetric(insertion: slide.combined(with: fade),
+                           removal: .offset(y: y).combined(with: .opacity).animation(.easeIn(duration: 0.12)))
+    }
+
     static var defocused: AnyTransition {
         .modifier(active: DefocusedControl(amount: 1), identity: DefocusedControl(amount: 0))
     }

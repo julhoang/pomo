@@ -2,10 +2,46 @@ import AppKit
 import SwiftUI
 import TimerCore
 
+private struct PopoverPalette {
+    let dark: Bool
+
+    private func rgb(_ hex: Int) -> Color {
+        Color(.sRGB, red: Double(hex >> 16) / 255, green: Double((hex >> 8) & 255) / 255,
+              blue: Double(hex & 255) / 255)
+    }
+
+    var ink: Color { rgb(dark ? 0xF2F2F4 : 0x1A1A1A) }
+    var onInk: Color { rgb(dark ? 0x15171C : 0xF4F2EE) }
+    var muted: Color { rgb(dark ? 0xA9ADB6 : 0x4A4740) }
+    var field: Color { .white.opacity(dark ? 0.08 : 0.6) }
+    var selected: Color { .white.opacity(dark ? 0.18 : 1) }
+    var line: Color { dark ? .white.opacity(0.14) : ink.opacity(0.1) }
+    var tint: Color { dark ? .white.opacity(0.1) : ink.opacity(0.06) }
+    var invalid: Color { dark ? .white.opacity(0.14) : rgb(0xD8D4CB) }
+    var danger: Color { rgb(dark ? 0xFF8A80 : 0xB3261E) }
+    var accent: Color { rgb(dark ? 0xFF7A59 : 0xD9482B) }
+    var glowOpacity: Double { dark ? 0.35 : 0.28 }
+    var highlight: Color { .white.opacity(dark ? 0.14 : 0.7) }
+
+    var glass: some View {
+        GeometryReader { proxy in
+            // Project the corners onto the prototype's 160-degree gradient axis.
+            let angle = CGFloat.pi / 9
+            let w = max(1, proxy.size.width), h = max(1, proxy.size.height)
+            let length = w * sin(angle) + h * cos(angle)
+            let dx = length * sin(angle) / (2 * w), dy = length * cos(angle) / (2 * h)
+            LinearGradient(colors: dark
+                ? [rgb(0x2E313A).opacity(0.8), rgb(0x1E2129).opacity(0.72)]
+                : [.white.opacity(0.8), .white.opacity(0.68)],
+                startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy),
+                endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
+        }
+    }
+}
+
 struct TimerPanelView: View {
     @ObservedObject var store: TimerStore
     var preferences: () -> Void
-    var close: () -> Void
     var resize: (CGSize) -> Void = { _ in }
     var initialInput: String = ""
     @Environment(\.colorScheme) private var scheme
@@ -13,17 +49,25 @@ struct TimerPanelView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var draft = ""
     @FocusState private var inputFocused: Bool
+    @State private var settling = false
 
     private var dark: Bool { scheme == .dark }
     private var idle: Bool { store.phase == .idle }
     private var hasInput: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var expanded: Bool { !idle || hasInput }
     private var size: CGSize { TimerLayout.panelSize(expanded: expanded) }
-    private var ink: Color { dark ? Color(white: 0.94) : Color(red: 0.102, green: 0.102, blue: 0.102) }
-    private var secondary: Color { dark ? Color(white: 0.73) : Color(red: 0.29, green: 0.278, blue: 0.251) }
-    private var surface: Color { dark ? Color.white.opacity(0.08) : Color.white.opacity(0.6) }
-    private var outline: Color { ink.opacity(store.contrast ? 0.45 : 0.1) }
-    private var motion: Animation? { reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: PomoMotion.panelResizeDuration) }
+    private var colors: PopoverPalette { PopoverPalette(dark: dark) }
+    private var ink: Color { colors.ink }
+    private var secondary: Color { colors.muted }
+    private var outline: Color { store.contrast ? ink.opacity(0.45) : colors.line }
+    // Pause and resume keep the same controls in place.
+    private var finished: Bool { store.phase == .finished }
+    private var layerPhase: Countdown.Phase { store.phase == .paused ? .running : store.phase }
+    private var motion: Animation? {
+        guard !reduceMotion else { return nil }
+        return expanded ? .timingCurve(0.2, 0.8, 0.2, 1, duration: PomoMotion.panelResizeDuration)
+                        : .easeInOut(duration: PomoMotion.panelCollapseDuration)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -32,17 +76,21 @@ struct TimerPanelView: View {
             if expanded {
                 Text(hint(parsed))
                     .font(PopoverTypography.font(11, weight: .medium))
-                    .foregroundColor(idle && parsed == nil ? Color(red: 0.7, green: 0.15, blue: 0.12) : secondary)
+                    .foregroundColor(idle && parsed == nil ? colors.danger : secondary)
                     .lineLimit(1)
                     .frame(height: 14, alignment: .leading)
                     .padding(.top, 8)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .id(idle)
+                    .transition(.popoverSwap(y: idle ? -4 : 4, delay: 0.08, reduced: reduceMotion))
             }
-            controls(parsed).padding(.top, 8)
+            controls(parsed)
+                .id(layerPhase)
+                .transition(.popoverSwap(y: idle ? -6 : 6, delay: 0.1, reduced: reduceMotion))
+                .padding(.top, 8)
         }
         .padding(16)
         .animation(motion, value: expanded)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: store.phase)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: layerPhase)
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         .foregroundColor(ink)
         .background {
@@ -51,10 +99,11 @@ struct TimerPanelView: View {
                 if reduceTransparency {
                     dark ? Color(white: 0.12) : Color(white: 0.94)
                 } else {
-                    LinearGradient(colors: dark
-                        ? [Color(white: 0.13).opacity(0.8), Color(white: 0.10).opacity(0.68)]
-                        : [Color.white.opacity(0.8), Color.white.opacity(0.68)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    colors.glass
+                    RoundedRectangle(cornerRadius: TimerLayout.panelCornerRadius, style: .continuous)
+                        .inset(by: 1)
+                        .strokeBorder(colors.highlight, lineWidth: 1)
+                        .mask(alignment: .top) { Rectangle().frame(height: 2) }
                 }
             }
         }
@@ -63,9 +112,6 @@ struct TimerPanelView: View {
         .onChange(of: store.phase) { phase in
             if phase == .idle { draft = ""; inputFocused = true }
             else { inputFocused = false }
-        }
-        .onExitCommand {
-            if hasInput && idle { draft = "" } else { close() }
         }
     }
 
@@ -77,6 +123,7 @@ struct TimerPanelView: View {
                         Text("Type a time, like 25s or 1h30")
                             .font(PopoverTypography.font(12, weight: .light))
                             .foregroundColor(secondary).allowsHitTesting(false)
+                            .transition(reduceMotion ? .identity : .opacity.animation(.easeIn(duration: 0.12)))
                     }
                     TextField("", text: $draft)
                         .textFieldStyle(.plain)
@@ -85,37 +132,51 @@ struct TimerPanelView: View {
                         .onSubmit(start)
                         .accessibilityLabel("Timer length, for example 25s or 1h30")
                 }
+                .transition(.popoverSwap(y: 0, delay: 0.04, reduced: reduceMotion))
             } else {
                 Text(store.time)
                     .font(PopoverTypography.font(18, weight: .light)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .accessibilityLabel("Time remaining, \(store.time)")
+                    .id(finished)
+                    .transition(.popoverSwap(y: 6, delay: 0.04, reduced: reduceMotion))
                 Spacer(minLength: 0)
             }
             Button(action: primary) {
                 HStack(spacing: 6) {
-                    if !idle || hasInput { Text(primaryTitle) }
+                    if !idle {
+                        Text(primaryTitle)
+                    } else if hasInput {
+                        Text("Start").fixedSize()
+                            .transition(reduceMotion ? .identity : .asymmetric(
+                                insertion: .offset(x: -6).combined(with: .opacity)
+                                    .animation(.easeOut(duration: 0.18).delay(0.06)),
+                                removal: .opacity.animation(.easeIn(duration: 0.08))))
+                    }
                     if idle { Text("↵").frame(width: 12) }
                 }
                 .font(PopoverTypography.font(12, weight: .semibold))
                 .padding(.horizontal, 10)
                 .frame(height: 24)
-                .foregroundColor(idle && parsed == nil ? (hasInput ? secondary : ink) : (dark ? Color(white: 0.1) : Color(red: 0.957, green: 0.949, blue: 0.933)))
+                .clipped()
+                .foregroundColor(idle && parsed == nil ? (hasInput ? secondary : ink) : colors.onInk)
                 .background(RoundedRectangle(cornerRadius: 7)
-                    .fill(idle && parsed == nil ? (hasInput ? (dark ? Color(white: 0.3) : Color(red: 0.847, green: 0.831, blue: 0.796)) : ink.opacity(0.06)) : ink))
+                    .fill(idle && parsed == nil ? (hasInput ? colors.invalid : colors.tint) : ink))
             }
             .buttonStyle(PomoTextButtonStyle())
             .disabled(idle && parsed == nil)
             .accessibilityLabel(idle ? "Start timer" : primaryTitle + " timer")
             .keyboardShortcut(.space, modifiers: [])
+            .id(layerPhase)
+            .transition(.popoverSwap(y: idle ? -6 : 6, delay: 0.06, reduced: reduceMotion))
         }
         .padding(.leading, 12).padding(.trailing, 8)
         .frame(height: 40)
-        .background(surface)
+        .background(colors.field)
         .overlay(alignment: .bottomLeading) {
             if !idle {
                 GeometryReader { proxy in
-                    Rectangle().fill(Color(red: 0.851, green: 0.282, blue: 0.169))
+                    Rectangle().fill(colors.accent)
                         .frame(width: proxy.size.width * progress, height: 3)
                         .animation(reduceMotion ? nil : .linear(duration: 1), value: progress)
                 }.frame(height: 3).allowsHitTesting(false)
@@ -123,11 +184,19 @@ struct TimerPanelView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay {
-            if store.phase == .finished { CompletionGlow() }
+            if store.phase == .finished { CompletionGlow(colors: colors) }
         }
         .overlay {
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(idle && inputFocused ? ink : outline, lineWidth: 1)
+        }
+        .scaleEffect(settling && finished && !reduceMotion ? 1.03 : 1)
+        .task(id: finished && !reduceMotion) {
+            guard finished && !reduceMotion else { settling = false; return }
+            withAnimation(.easeOut(duration: 0.16)) { settling = true }
+            try? await Task.sleep(nanoseconds: 160_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.24)) { settling = false }
         }
     }
 
@@ -138,7 +207,8 @@ struct TimerPanelView: View {
                     chip("\(minutes)m", selected: parsed == Double(minutes * 60)) { store.preset(minutes) }
                 }
                 Spacer(minLength: 0)
-                chip(shortDuration(store.recentDuration), icon: "clock.arrow.circlepath", recent: true) {
+                chip(Self.shortDuration(store.recentDuration), icon: "clock.arrow.circlepath", recent: true,
+                     selected: parsed == store.recentDuration) {
                     store.startDuration(store.recentDuration)
                 }
             } else {
@@ -186,8 +256,9 @@ struct TimerPanelView: View {
             }
             .font(PopoverTypography.font(12, weight: .medium)).monospacedDigit()
             .padding(.horizontal, 12).frame(height: 28)
-            .background(RoundedRectangle(cornerRadius: 14).fill(selected ? (dark ? Color(white: 0.3) : .white) : (recent ? ink.opacity(0.06) : surface)))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? ink : (recent ? .clear : outline), lineWidth: selected ? 2 : 1))
+            .background(Capsule(style: .circular).fill(selected ? colors.selected : (recent ? colors.tint : colors.field)))
+            .overlay(Capsule(style: .circular).strokeBorder(selected ? ink : outline, lineWidth: selected ? 2 : 1))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: selected)
             .contentShape(Capsule())
         }.buttonStyle(PomoTextButtonStyle())
         .accessibilityLabel(recent ? "Recent: " + title : title)
@@ -225,8 +296,11 @@ struct TimerPanelView: View {
         if m > 0 { return "\(m) min" + (s > 0 ? " \(s)s" : "") }
         return "\(s) sec"
     }
-    private func shortDuration(_ seconds: Double) -> String {
-        seconds < 3600 && Int(seconds) % 60 == 0 ? "\(Int(seconds) / 60)m" : Self.duration(seconds)
+    static func shortDuration(_ seconds: Double) -> String {
+        let value = Int(seconds.rounded())
+        let hours = value / 3600, minutes = value / 60 % 60, seconds = value % 60
+        return (hours > 0 ? "\(hours)h" : "") + (minutes > 0 ? "\(minutes)m" : "")
+            + (seconds > 0 || value == 0 ? "\(seconds)s" : "")
     }
     private func start() {
         guard let seconds = Countdown.parse(draft) else { return }
@@ -236,16 +310,21 @@ struct TimerPanelView: View {
 }
 
 private struct CompletionGlow: View {
+    let colors: PopoverPalette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var glowing = false
     var body: some View {
-        RoundedRectangle(cornerRadius: 14)
-            .stroke(Color(red: 0.851, green: 0.282, blue: 0.169)
-                .opacity(reduceMotion ? 0.2 : glowing ? 0.28 : 0), lineWidth: 8)
-            .padding(-4)
+        let spread: CGFloat = reduceMotion || glowing ? 8 : 0
+        RoundedRectangle(cornerRadius: 10 + spread / 2)
+            .stroke(colors.accent.opacity(reduceMotion ? 0.2 : glowing ? colors.glowOpacity : 0),
+                    lineWidth: spread)
+            .padding(-spread / 2)
             .allowsHitTesting(false)
-            .onAppear {
+            .task(id: reduceMotion) {
+                glowing = false
                 guard !reduceMotion else { return }
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                guard !Task.isCancelled else { return }
                 withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { glowing = true }
             }
     }

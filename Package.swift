@@ -7,7 +7,8 @@ let package = Package(
     products: [.executable(name: "Pomo", targets: ["Pomo"])],
     targets: [
         .target(name: "TimerCore"),
-        .executableTarget(name: "Pomo", dependencies: ["TimerCore"], resources: [.copy("Fonts")]),
+        .executableTarget(name: "Pomo", dependencies: ["TimerCore"], resources: [.copy("Fonts")],
+                          swiftSettings: [.unsafeFlags(["-Osize"], .when(configuration: .release))]),
         .executableTarget(name: "TimerCoreChecks", dependencies: ["TimerCore"], path: "Tests/TimerCoreChecks")
     ]
 )

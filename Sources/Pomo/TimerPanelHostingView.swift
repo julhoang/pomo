@@ -26,7 +26,7 @@ final class TimerPanelHostingView<Content: View>: NSHostingView<Content> {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer?.borderColor = NSColor.white.withAlphaComponent(dark ? 0.18 : 0.55).cgColor
+        layer?.borderColor = NSColor.white.withAlphaComponent(dark ? 0.14 : 0.55).cgColor
         CATransaction.commit()
     }
 }
