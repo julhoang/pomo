@@ -69,7 +69,21 @@ On a Mac with multiple displays, check the other display’s menu bar. If the me
 
 If you used a development build with the identifier `app.pomo.mac`, finish your timer and quit that copy before upgrading. The public build uses `io.github.julhoang.pomo` and starts with fresh preferences. Reconfigure your presets, shortcuts, and launch at login after the upgrade.
 
-Requires **macOS 13 or later**.
+[**Download Pomo 1.0.0 for Mac**](https://github.com/julhoang/pomo/releases/download/v1.0.0/Pomo-1.0.0-unnotarized.dmg) · [SHA-256 checksum](https://github.com/julhoang/pomo/releases/download/v1.0.0/Pomo-1.0.0-unnotarized.dmg.sha256)
+
+Requires **macOS 13 or later** on Apple Silicon or Intel. Open the DMG, drag **Pomo** into **Applications**, then open it from Finder.
+
+**First launch:** This build is ad hoc signed and has not been notarized by Apple. If macOS can’t verify the developer, follow [Apple’s guidance](https://support.apple.com/en-us/102445). Only if you trust the download and have verified it, choose **System Settings → Privacy & Security → Open Anyway**. Stop if macOS reports malware or damage.
+
+To verify the download, save both files to Downloads and run the following in Terminal.
+
+```sh
+cd ~/Downloads && shasum -a 256 -c Pomo-1.0.0-unnotarized.dmg.sha256
+```
+
+Look for `OK`. If verification fails, discard the download.
+
+### Build from source
 
 Run `Scripts/build-app.sh` from the project root to build, sign and install the release in `/Applications/Pomo.app`. The script verifies the staged copy before replacing an existing Pomo bundle. It leaves running apps alone. Quit any running copy and open **Pomo** from **Applications** in Finder to use the update.
 

@@ -26,9 +26,9 @@ For bugs, include the shortest steps that reproduce the problem. Report security
 
 ## Build a disk image
 
-Run `Scripts/build-dmg.sh --preview v1.0.0` on a Mac to test packaging. The script builds the local Git tag in a temporary directory and checks both Apple Silicon and Intel slices. Local edits are excluded. The ad hoc preview in `dist` is for local testing only.
+Run `Scripts/build-dmg.sh --preview v1.0.0` on a Mac to test packaging. The script builds the local Git tag in a temporary directory and checks both Apple Silicon and Intel slices. Local edits are excluded. The ad hoc preview in `dist` is for local testing. For an unnotarized release, verify the tag against GitHub, test the mounted app, then copy the verified image to `Pomo-<version>-unnotarized.dmg`. Generate a fresh SHA-256 file using the new filename. Upload both files with the first-launch warning in the [user guide](USER_GUIDE.md#installation).
 
-### Maintainer release
+### Notarized release
 
 1. Verify the tag matches the tested commit on GitHub and the app version in `Resources/Info.plist`.
 2. Install a [Developer ID Application certificate](https://developer.apple.com/support/developer-id/) with its private key in Keychain. Find its exact name with `security find-identity -v -p codesigning`.
