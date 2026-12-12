@@ -1,0 +1,662 @@
+import AppKit
+import SwiftUI
+import TimerCore
+
+struct TimerPanelView: View {
+    @ObservedObject var store: TimerStore
+    var preferences: () -> Void
+    var close: () -> Void
+    var resize: (CGSize) -> Void = { _ in }
+    var initialInput: String = ""
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var draft = ""
+    @State private var finishedAt = Date()
+    @FocusState private var inputFocused: Bool
+
+    private var dark: Bool { scheme == .dark }
+    private var idle: Bool { store.phase == .idle }
+    private var hasInput: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var parsed: Double? { Countdown.parse(draft) }
+    private var expanded: Bool { !idle || hasInput }
+    private var size: CGSize { TimerLayout.panelSize(expanded: expanded) }
+    private var ink: Color { dark ? Color(white: 0.94) : Color(red: 0.102, green: 0.102, blue: 0.102) }
+    private var secondary: Color { dark ? Color(white: 0.73) : Color(red: 0.29, green: 0.278, blue: 0.251) }
+    private var surface: Color { dark ? Color.white.opacity(0.08) : Color.white.opacity(0.6) }
+    private var outline: Color { ink.opacity(store.contrast ? 0.45 : 0.1) }
+    private var motion: Animation? { reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.26) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            inputBox
+            if expanded {
+                Text(hint)
+                    .font(PopoverTypography.font(11, weight: .medium))
+                    .foregroundColor(idle && parsed == nil ? Color(red: 0.7, green: 0.15, blue: 0.12) : secondary)
+                    .lineLimit(1)
+                    .frame(height: 14, alignment: .leading)
+                    .padding(.top, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            controls.padding(.top, 8)
+        }
+        .padding(16)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .foregroundColor(ink)
+        .background {
+            ZStack {
+                if !reduceTransparency { FrostedPanelBackground() }
+                if reduceTransparency {
+                    dark ? Color(white: 0.12) : Color(white: 0.94)
+                } else {
+                    LinearGradient(colors: dark
+                        ? [Color(white: 0.13).opacity(0.8), Color(white: 0.10).opacity(0.68)]
+                        : [Color.white.opacity(0.8), Color.white.opacity(0.68)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.white.opacity(dark ? 0.18 : 0.55), lineWidth: 1)
+        }
+        .animation(motion, value: expanded)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: store.phase)
+        .onAppear { draft = initialInput; resize(size); inputFocused = idle }
+        .onChange(of: expanded) { _ in resize(size) }
+        .onChange(of: store.phase) { phase in
+            if phase == .idle { draft = ""; inputFocused = true }
+            else { inputFocused = false }
+            if phase == .finished { finishedAt = Date() }
+        }
+        .onExitCommand {
+            if hasInput && idle { draft = "" } else { close() }
+        }
+    }
+
+    private var inputBox: some View {
+        HStack(spacing: 8) {
+            if idle {
+                ZStack(alignment: .leading) {
+                    if !hasInput {
+                        Text("Type a time, like 25s or 1h30")
+                            .font(PopoverTypography.font(12, weight: .light))
+                            .foregroundColor(secondary).allowsHitTesting(false)
+                    }
+                    TextField("", text: $draft)
+                        .textFieldStyle(.plain)
+                        .font(PopoverTypography.font(18, weight: .light))
+                        .focused($inputFocused)
+                        .onSubmit(start)
+                        .accessibilityLabel("Timer length, for example 25s or 1h30")
+                }
+            } else {
+                Text(store.time)
+                    .font(PopoverTypography.font(18, weight: .light)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .accessibilityLabel("Time remaining, \(store.time)")
+                Spacer(minLength: 0)
+            }
+            Button(action: primary) {
+                HStack(spacing: 6) {
+                    if !idle || hasInput { Text(primaryTitle) }
+                    if idle { Text("↵").frame(width: 12) }
+                }
+                .font(PopoverTypography.font(12, weight: .semibold))
+                .padding(.horizontal, 10)
+                .frame(height: 24)
+                .foregroundColor(idle && parsed == nil ? (hasInput ? secondary : ink) : (dark ? Color(white: 0.1) : Color(red: 0.957, green: 0.949, blue: 0.933)))
+                .background(RoundedRectangle(cornerRadius: 7)
+                    .fill(idle && parsed == nil ? (hasInput ? (dark ? Color(white: 0.3) : Color(red: 0.847, green: 0.831, blue: 0.796)) : ink.opacity(0.06)) : ink))
+            }
+            .buttonStyle(PomoTextButtonStyle())
+            .disabled(idle && parsed == nil)
+            .accessibilityLabel(idle ? "Start timer" : primaryTitle + " timer")
+            .keyboardShortcut(.space, modifiers: [])
+        }
+        .padding(.leading, 12).padding(.trailing, 8)
+        .frame(height: 40)
+        .background(surface)
+        .overlay(alignment: .bottomLeading) {
+            if !idle {
+                GeometryReader { proxy in
+                    Rectangle().fill(Color(red: 0.851, green: 0.282, blue: 0.169))
+                        .frame(width: proxy.size.width * progress, height: 3)
+                        .animation(reduceMotion ? nil : .linear(duration: 1), value: progress)
+                }.frame(height: 3).allowsHitTesting(false)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay {
+            if store.phase == .finished { CompletionGlow() }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(idle && inputFocused ? ink : outline, lineWidth: 1)
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 8) {
+            if idle {
+                ForEach(Array(store.enabledPresets.prefix(3).enumerated()), id: \.offset) { _, minutes in
+                    chip("\(minutes)m", selected: parsed == Double(minutes * 60)) { store.preset(minutes) }
+                }
+                Spacer(minLength: 0)
+                chip(shortDuration(store.recentDuration), icon: "clock.arrow.circlepath", recent: true) {
+                    store.startDuration(store.recentDuration)
+                }
+            } else {
+                chip("Restart", icon: "arrow.clockwise") { store.restart() }
+                if store.phase == .finished {
+                    chip("+5 min") { store.startDuration(300) }
+                } else {
+                    Button("Cancel") { store.cancel() }
+                        .font(PopoverTypography.font(12, weight: .medium))
+                        .foregroundColor(secondary).buttonStyle(PomoTextButtonStyle())
+                        .padding(.horizontal, 10)
+                }
+                Spacer(minLength: 0)
+            }
+            moreMenu
+        }.frame(height: 28)
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            ForEach(Array(store.enabledPresets.dropFirst(3).enumerated()), id: \.offset) { _, minutes in
+                Button("\(minutes) minute timer") { store.preset(minutes) }
+            }
+            if store.enabledPresets.count > 3 { Divider() }
+            Button("Settings", action: preferences).keyboardShortcut(",", modifiers: .command)
+            Divider()
+            Button(store.floating ? "Hide Floating Display" : "Show Floating Display") { store.floating.toggle() }
+            Divider()
+            Button("About Pomo") { NSApp.orderFrontStandardAboutPanel(nil) }
+            Button("Quit Pomo") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
+        } label: {
+            Text("⋯").font(PopoverTypography.font(16, weight: .medium))
+                .foregroundColor(secondary).frame(width: 28, height: 28)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel("More options")
+    }
+
+    private func chip(_ title: String, icon: String? = nil, recent: Bool = false,
+                      selected: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).font(.system(size: 12)) }
+                Text(title).lineLimit(1).minimumScaleFactor(0.65)
+            }
+            .font(PopoverTypography.font(12, weight: .medium)).monospacedDigit()
+            .padding(.horizontal, 12).frame(height: 28)
+            .background(RoundedRectangle(cornerRadius: 14).fill(selected ? (dark ? Color(white: 0.3) : .white) : (recent ? ink.opacity(0.06) : surface)))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? ink : (recent ? .clear : outline), lineWidth: selected ? 2 : 1))
+            .contentShape(Capsule())
+        }.buttonStyle(PomoTextButtonStyle())
+        .accessibilityLabel(recent ? "Recent: " + title : title)
+    }
+
+    private var primaryTitle: String {
+        switch store.phase {
+        case .idle: return "Start"
+        case .running: return "Pause"
+        case .paused: return "Resume"
+        case .finished: return "Stop"
+        }
+    }
+    private var progress: Double {
+        min(1, max(0, 1 - store.countdown.remaining / max(1, store.countdown.duration)))
+    }
+    private var hint: String {
+        if idle {
+            guard let seconds = parsed else { return "Couldn’t read that" }
+            return duration(seconds) + " · ends " + clock(Date().addingTimeInterval(seconds))
+        }
+        if store.phase == .finished { return "Finished at " + clock(finishedAt) }
+        if store.phase == .paused { return duration(store.countdown.duration) + " · paused" }
+        return duration(store.countdown.duration) + " · ends " + clock(store.countdown.deadline ?? Date())
+    }
+    private func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+    private func duration(_ seconds: Double) -> String {
+        let value = Int(seconds.rounded()), h = value / 3600, m = value / 60 % 60, s = value % 60
+        if h > 0 { return "\(h)h" + (m > 0 ? " \(m)m" : "") }
+        if m > 0 { return "\(m) min" + (s > 0 ? " \(s)s" : "") }
+        return "\(s) sec"
+    }
+    private func shortDuration(_ seconds: Double) -> String {
+        seconds < 3600 && Int(seconds) % 60 == 0 ? "\(Int(seconds) / 60)m" : duration(seconds)
+    }
+    private func start() {
+        guard let seconds = parsed else { return }
+        store.startDuration(seconds)
+    }
+    private func primary() { if idle { start() } else { store.primary() } }
+}
+
+private struct CompletionGlow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var glowing = false
+    var body: some View {
+        RoundedRectangle(cornerRadius: 14)
+            .stroke(Color(red: 0.851, green: 0.282, blue: 0.169)
+                .opacity(reduceMotion ? 0.2 : glowing ? 0.28 : 0), lineWidth: 8)
+            .padding(-4)
+            .allowsHitTesting(false)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { glowing = true }
+            }
+    }
+}
+
+struct FloatingTimerView: View {
+    @ObservedObject var store: TimerStore
+    var showTimer: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var metrics: FloatingTimerMetrics { FloatingTimerMetrics(fontSize: store.floatingFontSize) }
+    private var finished: Bool { store.phase == .finished }
+    private var size: CGSize { TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: finished) }
+    private var motion: Animation? {
+        reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.26)
+    }
+    private var toggleLabel: String {
+        switch store.phase {
+        case .idle: return "Start timer"
+        case .running: return "Pause timer"
+        case .paused: return "Resume timer"
+        case .finished: return "Time is up"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: metrics.gap) {
+            Text(store.time)
+                .font(PopoverTypography.font(metrics.fontSize, weight: .light)).monospacedDigit()
+                .foregroundColor(.white).opacity(store.phase == .paused ? 0.55 : 1)
+                .lineLimit(1).minimumScaleFactor(0.9)
+                .frame(width: PopoverTypography.countdownWidth(store.time, fontSize: metrics.fontSize))
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2, perform: showTimer)
+                .onTapGesture { if !finished { store.primary() } }
+                .accessibilityLabel("\(toggleLabel), \(store.time)")
+                .accessibilityAddTraits(finished ? [] : .isButton)
+                .accessibilityAction { if !finished { store.primary() } }
+            if finished {
+                stopButton
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+            }
+        }
+        .padding(.leading, metrics.sidePadding).padding(.trailing, finished ? metrics.trailingPadding : metrics.sidePadding)
+        .frame(width: size.width - TimerLayout.floatingInset * 2, height: metrics.height)
+        .background(RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous).fill(.black))
+        .overlay {
+            if finished { FloatingCompletionGlow(cornerRadius: metrics.cornerRadius) }
+        }
+        .padding(TimerLayout.floatingInset)
+        .frame(width: size.width, height: size.height)
+        .opacity(store.floatingOpacity)
+        .animation(motion, value: finished)
+        .animation(motion, value: store.floatingFontSize)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: store.phase)
+        .contextMenu {
+            Button(toggleLabel) { store.primary() }
+            Button("Restart") { store.restart() }
+            Button("Show Timer", action: showTimer)
+            Button("Hide Floating Display") { store.floating = false }
+        }
+        .help("Click the time to pause or resume. Drag to move. Double-click to show the timer. Right-click for controls.")
+    }
+
+    private var stopButton: some View {
+        Button { store.primary() } label: {
+            HStack(spacing: metrics.stopIconGap) {
+                RoundedRectangle(cornerRadius: 3).fill(.black).frame(width: metrics.stopIconSize, height: metrics.stopIconSize)
+                Text("Stop").font(PopoverTypography.font(metrics.stopFontSize, weight: .semibold))
+            }
+            .foregroundColor(.black)
+            .frame(width: metrics.stopWidth, height: metrics.stopHeight)
+            .background(RoundedRectangle(cornerRadius: metrics.stopCornerRadius).fill(.white))
+            .overlay(alignment: .bottomLeading) {
+                if let progress = store.completionProgress {
+                    TimelineView(.explicit((0...Int(progress.duration)).map { progress.deadline.addingTimeInterval(Double($0) - progress.duration) })) { context in
+                        let remaining = min(1, max(0, progress.deadline.timeIntervalSince(context.date) / progress.duration))
+                        Capsule().fill(Color(red: 0.851, green: 0.282, blue: 0.169))
+                            .frame(width: (metrics.stopWidth - metrics.progressInset * 2) * remaining, height: 3)
+                            .animation(reduceMotion ? nil : .linear(duration: 1), value: remaining)
+                    }
+                    .padding(.leading, metrics.progressInset).padding(.bottom, 5)
+                }
+            }
+        }
+        .buttonStyle(PomoTextButtonStyle())
+        .accessibilityLabel("Dismiss finished timer")
+    }
+}
+
+private struct FloatingCompletionGlow: View {
+    let cornerRadius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var glowing = false
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius + 4, style: .continuous)
+            .stroke(Color(red: 0.851, green: 0.282, blue: 0.169)
+                .opacity(reduceMotion ? 0.2 : glowing ? 0.28 : 0), lineWidth: 8)
+            .padding(-4)
+            .allowsHitTesting(false)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { glowing = true }
+            }
+    }
+}
+
+struct PreferencesView: View {
+    @ObservedObject var store: TimerStore
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    private var dark: Bool { scheme == .dark }
+    private var ink: Color { dark ? Color(white: 0.94) : Color(white: 0.10) }
+    private var secondary: Color { dark ? Color(white: 0.66) : Color(red: 0.29, green: 0.278, blue: 0.251) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Pomo Settings").font(PopoverTypography.font(16, weight: .semibold))
+                .padding(.horizontal, 24).padding(.top, 38)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        section("Timer presets", detail: "Minutes") {
+                            HStack(spacing: 8) {
+                                ForEach(store.presets.indices, id: \.self) { index in
+                                    PresetEditor(value: $store.presets[index], index: index)
+                                }
+                            }.padding(.vertical, 8)
+                            Text("Leave a field blank to hide a preset.")
+                                .font(PopoverTypography.font(10, weight: .regular)).foregroundColor(secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
+                        }
+                        section("When time is up") {
+                            Toggle("Play sound", isOn: $store.soundEnabled).frame(height: 32)
+                            separator
+                            sliderRow("Volume", value: $store.volume, label: "Alarm volume", onEditingEnded: { store.previewAlarmVolume() })
+                                .disabled(!store.soundEnabled).opacity(store.soundEnabled ? 1 : 0.4)
+                                .help("Release the volume slider to hear a short preview.")
+                            separator
+                            HStack(spacing: 10) {
+                                Text("Silence after")
+                                Spacer(minLength: 8)
+                                SettingsNumberControl(value: Binding(get: { store.soundDuration }, set: store.setSoundDuration),
+                                                      range: TimerStore.completionDelayRange, unit: "s", label: "Sound duration")
+                                    .disabled(!store.soundEnabled || !store.autoMute)
+                                Toggle("", isOn: $store.autoMute).labelsHidden().accessibilityLabel("Limit sound duration").frame(width: 28)
+                            }.frame(height: 32).disabled(!store.soundEnabled)
+                                .opacity(store.soundEnabled ? 1 : 0.4)
+                                .help("Mute the sound after this delay, keeping the finished timer visible.")
+                            separator
+                            HStack(spacing: 10) {
+                                Text("Dismiss after")
+                                Spacer(minLength: 8)
+                                SettingsNumberControl(value: Binding(get: { store.autoStopDelay }, set: store.setAutoStopDelay),
+                                                      range: TimerStore.completionDelayRange, unit: "s", label: "Auto-stop delay")
+                                    .disabled(!store.autoStop)
+                                Toggle("", isOn: $store.autoStop).labelsHidden().accessibilityLabel("Auto stop finished timer").frame(width: 28)
+                            }.frame(height: 32)
+                                .help("Dismiss the finished timer and silence its alarm after this delay.")
+                        }
+                        section("Floating display") {
+                            HStack {
+                                Text("Font size")
+                                Spacer()
+                                SettingsNumberControl(value: Binding(get: { store.floatingFontSize }, set: store.setFloatingFontSize),
+                                                      range: TimerStore.floatingFontSizeRange, unit: "pt", label: "Floating font size")
+                            }.frame(height: 32)
+                            separator
+                            sliderRow("Opacity", value: Binding(get: { store.floatingOpacity }, set: store.setFloatingOpacity),
+                                      range: TimerStore.floatingOpacityRange, label: "Floating display opacity")
+                        }
+                        section("Menu bar") {
+                            HStack {
+                                Text("Display")
+                                Spacer()
+                                menuBarPicker
+                            }.frame(height: 32)
+                            separator
+                            Toggle("Increase contrast", isOn: $store.contrast).frame(height: 32)
+                        }
+                        section("General") {
+                            Toggle("Launch at login", isOn: Binding(get: { store.loginEnabled }, set: { store.setLogin($0) }))
+                                .frame(height: 32)
+                            if let error = store.loginError {
+                                Text(error).font(PopoverTypography.font(11, weight: .regular))
+                                    .foregroundColor(secondary).fixedSize(horizontal: false, vertical: true)
+                                    .padding(.bottom, 8)
+                            }
+                        }
+                    }.padding(.horizontal, 20).padding(.bottom, 20).id("settings-bottom")
+                }
+                .onChange(of: store.loginError) { error in
+                    if error != nil { proxy.scrollTo("settings-bottom", anchor: .bottom) }
+                }
+                .onAppear {
+                    if store.loginError != nil { proxy.scrollTo("settings-bottom", anchor: .bottom) }
+                }
+            }
+        }
+        .font(PopoverTypography.font(12, weight: .regular))
+        .toggleStyle(SettingsToggleStyle())
+        .foregroundColor(ink)
+        .frame(width: TimerLayout.preferencesWidth, height: TimerLayout.preferencesSize().height)
+        .background {
+            ZStack {
+                if !reduceTransparency { FrostedPanelBackground() }
+                if reduceTransparency {
+                    dark ? Color(white: 0.12) : Color(white: 0.96)
+                } else {
+                    LinearGradient(colors: dark
+                        ? [Color(white: 0.13).opacity(0.8), Color(white: 0.10).opacity(0.68)]
+                        : [Color.white.opacity(0.8), Color.white.opacity(0.68)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(dark ? 0.18 : 0.55), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .ignoresSafeArea()
+        .onDisappear { store.stopVolumePreview() }
+    }
+
+    private func section<Content: View>(_ title: String, detail: String? = nil,
+                                       @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text(title).font(PopoverTypography.font(11, weight: .semibold))
+                Spacer()
+                if let detail { Text(detail).font(PopoverTypography.font(10, weight: .regular)) }
+            }.foregroundColor(secondary).padding(.horizontal, 4)
+            VStack(spacing: 0, content: content)
+                .padding(.horizontal, 12).padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(dark ? Color.white.opacity(0.05) : Color.white.opacity(0.55)))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(ink.opacity(0.07), lineWidth: 1).allowsHitTesting(false)
+                }
+        }
+    }
+    private var separator: some View { Rectangle().fill(ink.opacity(0.06)).frame(height: 1) }
+    private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double> = 0...1,
+                           label: String, onEditingEnded: @escaping () -> Void = {}) -> some View {
+        HStack(spacing: 10) {
+            Text(title).frame(width: 66, alignment: .leading)
+            SettingsSlider(value: value, range: range, label: label, onEditingEnded: onEditingEnded)
+            Text("\(Int((value.wrappedValue * 100).rounded()))%")
+                .font(PopoverTypography.font(11, weight: .medium)).monospacedDigit()
+                .foregroundColor(secondary).frame(width: 34, alignment: .trailing)
+        }.frame(height: 32)
+    }
+    private var menuBarPicker: some View {
+        HStack(spacing: 2) {
+            menuBarOption("Icon", expanded: false)
+            menuBarOption("Time", expanded: true)
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 8).fill(ink.opacity(0.05)))
+    }
+    private func menuBarOption(_ title: String, expanded: Bool) -> some View {
+        Button { store.expanded = expanded } label: {
+            Text(title).font(PopoverTypography.font(11, weight: .medium))
+                .frame(width: 48, height: 22)
+                .background(RoundedRectangle(cornerRadius: 6)
+                    .fill(store.expanded == expanded ? (dark ? Color.white.opacity(0.15) : Color.white) : .clear))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title) in menu bar").accessibilityValue(store.expanded == expanded ? "Selected" : "Not selected")
+    }
+}
+
+private struct SettingsToggleStyle: ToggleStyle {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 0) {
+                configuration.label
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(configuration.isOn ? (scheme == .dark ? Color(white: 0.9) : Color(white: 0.1)) : Color.primary.opacity(0.12))
+                    .frame(width: 28, height: 16)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(configuration.isOn && scheme == .dark ? Color(white: 0.1) : .white)
+                            .frame(width: 12, height: 12).padding(2)
+                    }
+            }.frame(minHeight: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).opacity(enabled ? 1 : 0.4)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isOn)
+        .accessibilityValue(configuration.isOn ? "On" : "Off")
+    }
+}
+
+private struct SettingsNumberControl: View {
+    @Binding var value: Double
+    var range: ClosedRange<Double>
+    var unit: String
+    var label: String
+    @Environment(\.isEnabled) private var enabled
+    var body: some View {
+        HStack(spacing: 2) {
+            adjust("minus", by: -1).disabled(value <= range.lowerBound)
+            TextField("", value: $value, format: .number.precision(.fractionLength(0)))
+                .textFieldStyle(.plain).multilineTextAlignment(.center)
+                .frame(width: 28).accessibilityLabel(label)
+            Text(unit).font(PopoverTypography.font(10, weight: .regular)).foregroundColor(.secondary)
+            adjust("plus", by: 1).disabled(value >= range.upperBound)
+        }
+        .font(PopoverTypography.font(11, weight: .medium)).monospacedDigit()
+        .padding(.horizontal, 4).frame(height: 24)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.04)))
+        .opacity(enabled ? 1 : 0.35)
+        .help("\(Int(range.lowerBound))–\(Int(range.upperBound)) \(unit)")
+    }
+    private func adjust(_ image: String, by amount: Double) -> some View {
+        Button { value = min(range.upperBound, max(range.lowerBound, value + amount)) } label: {
+            Image(systemName: image).font(.system(size: 9, weight: .medium)).frame(width: 16, height: 22)
+        }.buttonStyle(.plain).foregroundColor(.secondary)
+            .accessibilityLabel("\(amount > 0 ? "Increase" : "Decrease") \(label)")
+    }
+}
+
+private struct PresetEditor: View {
+    @Binding var value: Int?
+    var index: Int
+    @State private var editing = false
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+    var body: some View {
+        HStack(spacing: 0) {
+            if editing {
+                TextField("—", text: $draft).textFieldStyle(.plain).multilineTextAlignment(.center)
+                    .focused($focused).onSubmit(commit)
+                    .onExitCommand { editing = false }
+                    .onChange(of: focused) { if !$0 { commit() } }
+                    .accessibilityLabel("Preset \(index + 1), minutes; leave blank to hide")
+            } else {
+                Button { draft = value.map(String.init) ?? ""; editing = true; focused = true } label: {
+                    Text(value.map(String.init) ?? "—").foregroundColor(value == nil ? .secondary : .primary).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                }.buttonStyle(.plain).accessibilityLabel("Preset \(index + 1), " + (value.map { "\($0) minutes" } ?? "unused"))
+            }
+            VStack(spacing: 1) {
+                arrow("chevron.up", change: 1)
+                arrow("chevron.down", change: -1)
+            }.padding(.trailing, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .font(PopoverTypography.font(12, weight: .medium)).monospacedDigit()
+        .frame(height: 28)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
+        .onDisappear { if editing { commit() } }
+        .help("Click to edit. Leave blank to hide this preset.")
+        .contextMenu {
+            Button("Clear preset") { value = nil }.disabled(value == nil)
+        }
+    }
+    private func commit() {
+        guard editing else { return }
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { value = nil }
+        else if let number = Int(text), number >= 0 { value = number == 0 ? nil : min(10080, number) }
+        editing = false
+    }
+    private func arrow(_ name: String, change: Int) -> some View {
+        Button { if editing { commit() }; let number = min(10080, max(0, (value ?? 0) + change)); value = number == 0 ? nil : number } label: {
+            Image(systemName: name).font(.system(size: 6, weight: .semibold))
+                .frame(width: 12, height: 8).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("\(change > 0 ? "Increase" : "Decrease") preset \(index + 1)")
+    }
+}
+
+private struct SettingsSlider: View {
+    @Binding var value: Double
+    var range: ClosedRange<Double>
+    var label: String
+    var onEditingEnded: () -> Void = {}
+    @Environment(\.isEnabled) private var enabled
+    private var fraction: Double { (value - range.lowerBound) / (range.upperBound - range.lowerBound) }
+    var body: some View {
+        GeometryReader { proxy in
+            let travel = max(1, proxy.size.width - 14)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.1)).frame(height: 3)
+                Capsule().fill(Color.primary.opacity(0.75)).frame(width: 7 + fraction * travel, height: 3)
+                Circle().fill(.white).frame(width: 14, height: 14)
+                    .shadow(color: .black.opacity(0.15), radius: 1.5, y: 1)
+                    .offset(x: fraction * travel)
+            }
+            .frame(height: proxy.size.height).contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { position in
+                guard enabled else { return }
+                let fraction = min(1, max(0, (position.location.x - 7) / travel))
+                value = range.lowerBound + fraction * (range.upperBound - range.lowerBound)
+            }.onEnded { _ in
+                if enabled { onEditingEnded() }
+            })
+        }
+        .frame(height: 16)
+        .accessibilityElement().accessibilityLabel(label)
+        .accessibilityValue("\(Int((value * 100).rounded())) percent")
+        .accessibilityAdjustableAction {
+            guard enabled else { return }
+            value = min(range.upperBound, max(range.lowerBound, value + ($0 == .increment ? 0.05 : -0.05)))
+            onEditingEnded()
+        }
+    }
+}

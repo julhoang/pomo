@@ -1,0 +1,640 @@
+import AppKit
+import Combine
+import SwiftUI
+import QuartzCore
+import TimerCore
+
+final class TimerPanel: NSPanel {
+    var primaryAction: (() -> Void)?
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func keyDown(with event: NSEvent) {
+        if [36, 76].contains(event.keyCode), !(firstResponder is NSTextView) { primaryAction?() }
+        else { super.keyDown(with: event) }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    lazy var store: TimerStore = {
+        if CommandLine.arguments.contains("--smoke") {
+            let defaults = ValidationDefaults.make("app.pomo.smoke")
+            return TimerStore(defaults: defaults, restore: false)
+        }
+        return TimerStore()
+    }()
+    private var normalLaunch = false
+    private var statusSignature = ""
+    private var panelPresented = false
+    private var panelPositionTimer: Timer?
+    private var panelPresentationDeadline: Date?
+    private var previousPanelOrigin: NSPoint?
+    private var floatingPresented = false
+    private var visibilityVersions: [ObjectIdentifier: Int] = [:]
+    private var appDefaults: UserDefaults {
+        CommandLine.arguments.contains("--smoke") ? UserDefaults(suiteName: "app.pomo.smoke")! : .standard
+    }
+    private var item: NSStatusItem!
+    private var panel: TimerPanel!
+    private var floatingPanel: NSPanel!
+    private var preferencesWindow: NSWindow?
+    private var subscription: AnyCancellable?
+    private var globalMonitor: Any?
+    private var localMonitor: Any?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let index = CommandLine.arguments.firstIndex(of: "--render"), CommandLine.arguments.count > index + 1 {
+            VisualValidation.render(to: CommandLine.arguments[index + 1])
+            NSApp.terminate(nil)
+            return
+        }
+        normalLaunch = true
+        NSApp.setActivationPolicy(.accessory)
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        // Persist the menu bar position across launches.
+        item.autosaveName = "PomoStatusItem"
+        item.isVisible = true
+        item.button?.target = self
+        item.button?.action = #selector(togglePanel)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        item.button?.setAccessibilityLabel("Pomo")
+
+        panel = TimerPanel(contentRect: NSRect(origin: .zero, size: TimerLayout.panelSize),
+                           styleMask: [.borderless], backing: .buffered, defer: false)
+        configurePanel(panel)
+        panel.primaryAction = { [weak self] in
+            guard let self, self.store.phase != .idle else { return }
+            self.store.primary()
+        }
+        panel.level = .popUpMenu
+        panel.contentView = nil
+
+        floatingPanel = NSPanel(contentRect: NSRect(origin: .zero, size: TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished)),
+                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        configurePanel(floatingPanel)
+        floatingPanel.level = .floating
+        floatingPanel.isMovableByWindowBackground = true
+        floatingPanel.delegate = self
+        floatingPanel.contentView = nil
+        restoreFloatingPosition()
+
+        store.onAutoStop = { [weak self] in self?.hidePanel() }
+        subscription = store.objectWillChange.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.refresh() }
+        }
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            guard let self, !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
+            self.hidePanel()
+        }
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
+            guard let self else { return event }
+            if event.type == .keyDown, event.modifierFlags.contains(.command) {
+                if event.charactersIgnoringModifiers == "," { self.showPreferences(); return nil }
+                if event.charactersIgnoringModifiers == "q" { NSApp.terminate(nil); return nil }
+            }
+            if event.type != .keyDown, let window = event.window,
+               window == self.floatingPanel || window == self.preferencesWindow { self.hidePanel() }
+            return event
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(screenChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(revealTimer), name: .showPomo, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil)
+        refresh()
+        if CommandLine.arguments.contains("--smoke") {
+            runSmokeChecks()
+            NSApp.terminate(nil)
+            return
+        }
+        DispatchQueue.main.async { [weak self] in self?.showPanel() }
+        store.handleRestoredCompletion()
+    }
+
+    private func configurePanel(_ window: NSPanel) {
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.hasShadow = true
+        window.hidesOnDeactivate = false
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.animationBehavior = .none
+    }
+
+    @objc private func togglePanel() {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            let menu = NSMenu()
+            menu.addItem(withTitle: "Show Timer", action: #selector(showPanel), keyEquivalent: "").target = self
+            menu.addItem(withTitle: store.floating ? "Hide Floating Display" : "Show Floating Display", action: #selector(toggleFloating), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "Settings", action: #selector(showPreferences), keyEquivalent: ",").target = self
+            menu.addItem(withTitle: "Quit Pomo", action: #selector(quit), keyEquivalent: "q").target = self
+            if let button = item.button { menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button) }
+        } else if panelPresented { hidePanel() }
+        else { showPanel() }
+    }
+
+    @objc func showPanel() {
+        guard panel != nil else { return }
+        if panelPositionTimer == nil {
+            panelPresentationDeadline = Date().addingTimeInterval(1)
+            previousPanelOrigin = nil
+            let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+                self?.updatePanelPosition()
+            }
+            panelPositionTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
+        }
+        updatePanelPosition()
+    }
+
+    private var statusPanelOrigin: NSPoint? {
+        guard let button = item?.button, let window = button.window else { return nil }
+        let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
+        // Use geometry rather than the proxy window's screen, which can still
+        // point at the wrong display while the status item is being placed.
+        return NSScreen.screens.compactMap {
+            TimerLayout.panelOrigin(anchor: anchor, screen: $0.frame, visible: $0.visibleFrame, size: panel.frame.size)
+        }.first
+    }
+
+    private func updatePanelPosition() {
+        let origin = statusPanelOrigin
+        if panelPresented {
+            if let origin, panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+            return
+        }
+        guard let deadline = panelPresentationDeadline else { return }
+        // Wait for two matching samples so first launch doesn't show the panel
+        // at the fallback corner while Control Center lays out the menu bar.
+        if let origin, previousPanelOrigin == origin {
+            presentPanel(at: origin)
+        } else if Date() >= deadline {
+            presentPanel(at: origin ?? fallbackPanelOrigin)
+        }
+        previousPanelOrigin = origin
+    }
+
+    private var fallbackPanelOrigin: NSPoint {
+        let pointerScreen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        let fallback = pointerScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let size = panel.frame.size
+        let inset: CGFloat = 8
+        return NSPoint(x: fallback.maxX - size.width - inset, y: fallback.maxY - size.height - inset)
+    }
+
+    private func presentPanel(at origin: NSPoint) {
+        panelPresentationDeadline = nil
+        // Fast sampling is only needed during placement. Continue following
+        // menu bar movement at a lower rate while the panel remains open.
+        panelPositionTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.updatePanelPosition()
+        }
+        timer.tolerance = 0.1
+        panelPositionTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        panel.setFrameOrigin(origin)
+        panelPresented = true
+        setVisibility(panel, visible: true)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        item.button?.highlight(true)
+    }
+
+    private func hidePanel(animated: Bool = true) {
+        panelPositionTimer?.invalidate()
+        panelPositionTimer = nil
+        panelPresentationDeadline = nil
+        previousPanelOrigin = nil
+        guard panelPresented else { return }
+        panelPresented = false
+        item.button?.highlight(false)
+        setVisibility(panel, visible: false, animated: animated)
+    }
+
+    private func setVisibility(_ window: NSWindow, visible: Bool, animated: Bool = true) {
+        let key = ObjectIdentifier(window)
+        let version = (visibilityVersions[key] ?? 0) + 1
+        visibilityVersions[key] = version
+        let animate = animated && !CommandLine.arguments.contains("--smoke")
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if visible {
+            installContentIfNeeded(for: window)
+            if !window.isVisible { window.alphaValue = animate ? 0 : 1 }
+            window.orderFrontRegardless()
+        }
+        guard animate else {
+            window.alphaValue = 1
+            if !visible { window.orderOut(nil); window.contentView = nil }
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = PomoMotion.windowFadeDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            window.animator().alphaValue = visible ? 1 : 0
+        } completionHandler: { [weak self, weak window] in
+            guard let self, let window, self.visibilityVersions[key] == version else { return }
+            if !visible { window.orderOut(nil); window.alphaValue = 1; window.contentView = nil }
+        }
+    }
+
+    private func installContentIfNeeded(for window: NSWindow) {
+        // Hidden hosting views still observe the store. Create them on demand
+        // and release them after dismissal to avoid background SwiftUI work.
+        guard window.contentView == nil else { return }
+        if window === panel {
+            window.contentView = NSHostingView(rootView: TimerPanelView(store: store, preferences: { [weak self] in
+                self?.showPreferences()
+            }, close: { [weak self] in self?.hidePanel() }, resize: { [weak self] size in
+                self?.resizePanel(to: size)
+            }))
+        } else if window === floatingPanel {
+            let host = NSHostingView(rootView: FloatingTimerView(store: store, showTimer: { [weak self] in
+                self?.showPanel()
+            }))
+            // AppKit owns resizing so SwiftUI cannot move the anchored corner.
+            host.sizingOptions = []
+            window.contentView = host
+        }
+    }
+
+    private func resizePanel(to size: CGSize) {
+        guard panel.frame.size != size else { return }
+        var frame = panel.frame
+        frame.origin.y += frame.height - size.height
+        frame.size = size
+        if panelPresented && !CommandLine.arguments.contains("--smoke")
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.26
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+                panel.animator().setFrame(frame, display: true)
+            }
+        } else {
+            panel.setFrame(frame, display: true)
+        }
+    }
+
+    @objc private func showPreferences() {
+        hidePanel()
+        if preferencesWindow == nil {
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: TimerLayout.preferencesSize()),
+                                  styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.title = "Pomo Settings"
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.backgroundColor = .clear
+            window.isOpaque = false
+            window.isReleasedWhenClosed = false
+            window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
+            window.standardWindowButton(.zoomButton)?.isEnabled = false
+            window.delegate = self
+            window.contentView = nil
+            window.center()
+            preferencesWindow = window
+        }
+        if preferencesWindow?.contentView == nil {
+            preferencesWindow?.contentView = NSHostingView(rootView: PreferencesView(store: store))
+        }
+        store.loginEnabled = ServiceLogin.isEnabled
+        NSApp.activate(ignoringOtherApps: true)
+        preferencesWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func toggleFloating() { store.floating.toggle() }
+    @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func revealTimer() { showPanel() }
+    @objc private func didWake() { store.tick(); refresh() }
+    @objc private func screenChanged() { constrainFloating(); if panelPositionTimer != nil { updatePanelPosition() } }
+
+    private func refresh() {
+        guard item != nil else { return }
+        updateStatusItem()
+        let floatingSize = TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished)
+        if floatingPanel.frame.size != floatingSize {
+            // Keep the top-right corner anchored as the Stop control expands.
+            var frame = floatingPanel.frame
+            frame.origin.x += frame.width - floatingSize.width
+            frame.origin.y += frame.height - floatingSize.height
+            frame.size = floatingSize
+            if floatingPanel.isVisible && !CommandLine.arguments.contains("--smoke")
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.26
+                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+                    floatingPanel.animator().setFrame(frame, display: true)
+                }
+            } else {
+                floatingPanel.setFrame(frame, display: true)
+            }
+            constrainFloating()
+        }
+        if store.floating != floatingPresented {
+            floatingPresented = store.floating
+            setVisibility(floatingPanel, visible: floatingPresented)
+        }
+        if let preferencesWindow, let contentView = preferencesWindow.contentView {
+            let size = TimerLayout.preferencesSize(hasLoginError: store.loginError != nil)
+            if contentView.frame.size != size { preferencesWindow.setContentSize(size) }
+        }
+    }
+
+    private func updateStatusItem() {
+        guard let button = item.button else { return }
+        let label = store.badgeLabel
+        let active = store.phase == .running || store.phase == .finished
+        let progress = store.expanded ? 0 : Int(store.countdown.remaining / max(1, store.countdown.duration) * 120)
+        let signature = "\(label)|\(active)|\(store.expanded)|\(store.contrast)|\(progress)"
+        guard signature != statusSignature else { return }
+        statusSignature = signature
+        // Keep the badge compact and stable; fit unusually long durations inside it.
+        let badgeWidth: CGFloat = 50
+        let width: CGFloat = store.expanded ? badgeWidth : 24
+        let preferredFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        let preferredWidth = (label as NSString).size(withAttributes: [.font: preferredFont]).width
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11 * min(1, (badgeWidth - 4) / max(1, preferredWidth)), weight: .semibold)
+        let textSize = (label as NSString).size(withAttributes: [.font: font])
+        let expanded = store.expanded
+        let contrast = store.contrast
+        let fraction = store.countdown.remaining / max(1, store.countdown.duration)
+        let image = NSImage(size: NSSize(width: width, height: 22), flipped: false) { rect in
+            let ink = NSColor.black.withAlphaComponent(contrast ? 1 : 0.9)
+            if expanded {
+                let pill = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 3), xRadius: 6, yRadius: 6)
+                ink.set()
+                if active { pill.fill() }
+                else { pill.lineWidth = contrast ? 1.2 : 0.9; pill.stroke() }
+                NSGraphicsContext.saveGraphicsState()
+                // Cut the digits out of the filled template. macOS supplies the
+                // menu bar's actual foreground color in either appearance.
+                if active { NSGraphicsContext.current?.cgContext.setBlendMode(.destinationOut) }
+                (label as NSString).draw(at: NSPoint(x: (width - textSize.width) / 2, y: (22 - textSize.height) / 2),
+                                          withAttributes: [.font: font, .foregroundColor: NSColor.black])
+                NSGraphicsContext.restoreGraphicsState()
+            } else {
+                let circle = NSBezierPath(ovalIn: NSRect(x: 4, y: 3, width: 16, height: 16))
+                ink.setStroke(); circle.lineWidth = contrast ? 1.8 : 1.4; circle.stroke()
+                if active {
+                    let arc = NSBezierPath()
+                    arc.move(to: NSPoint(x: 12, y: 11))
+                    arc.appendArc(withCenter: NSPoint(x: 12, y: 11), radius: 6, startAngle: 90, endAngle: 90 - CGFloat(fraction * 360), clockwise: true)
+                    arc.close(); ink.setFill(); arc.fill()
+                } else {
+                    let hand = NSBezierPath()
+                    hand.move(to: NSPoint(x: 12, y: 17)); hand.line(to: NSPoint(x: 12, y: 11)); hand.line(to: NSPoint(x: 15, y: 9))
+                    ink.setStroke(); hand.lineWidth = 1.4; hand.stroke()
+                }
+            }
+            return true
+        }
+        image.isTemplate = true
+        item.length = width
+        button.image = image
+        button.title = ""
+        button.imagePosition = .imageOnly
+        button.toolTip = "Pomo — \(label)\(store.phase == .paused ? " (paused)" : "")"
+        button.setAccessibilityLabel("Pomo")
+        button.setAccessibilityValue(label)
+    }
+
+    private func restoreFloatingPosition() {
+        if let position = appDefaults.string(forKey: "floatingOrigin") {
+            floatingPanel.setFrameOrigin(NSPointFromString(position))
+        } else if let screen = NSScreen.main {
+            floatingPanel.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - 250, y: screen.visibleFrame.maxY - 160))
+        }
+        constrainFloating()
+    }
+
+    private func constrainFloating() {
+        guard let floatingPanel else { return }
+        let frame = floatingPanel.frame
+        let screen = NSScreen.screens.first { $0.visibleFrame.intersects(frame) } ?? NSScreen.main
+        guard let visible = screen?.visibleFrame else { return }
+        floatingPanel.setFrameOrigin(NSPoint(x: max(visible.minX + 8, min(frame.minX, visible.maxX - frame.width - 8)),
+                                            y: max(visible.minY + 8, min(frame.minY, visible.maxY - frame.height - 8))))
+    }
+
+    func windowDidMove(_ notification: Notification) {
+        guard notification.object as? NSWindow === floatingPanel else { return }
+        appDefaults.set(NSStringFromPoint(floatingPanel.frame.origin), forKey: "floatingOrigin")
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if notification.object as? NSWindow === preferencesWindow {
+            preferencesWindow?.contentView = nil
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        guard normalLaunch else { return }
+        panelPositionTimer?.invalidate()
+        store.persist()
+        if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
+        if let localMonitor { NSEvent.removeMonitor(localMonitor) }
+        if CommandLine.arguments.contains("--smoke") { appDefaults.removePersistentDomain(forName: "app.pomo.smoke") }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPanel()
+        return false
+    }
+
+    private func runSmokeChecks() {
+        runSchedulingChecks()
+        CompletionValidation.run()
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let visible = NSRect(x: 0, y: 0, width: 1440, height: 876)
+        precondition(TimerLayout.panelOrigin(anchor: .zero, screen: screen, visible: visible) == nil)
+        precondition(TimerLayout.panelOrigin(anchor: NSRect(x: 0, y: -17, width: 50, height: 22), screen: screen, visible: visible) == nil)
+        precondition(TimerLayout.panelOrigin(anchor: NSRect(x: 0, y: 899, width: 50, height: 22), screen: screen, visible: visible) == nil)
+        precondition(TimerLayout.panelOrigin(anchor: NSRect(x: 1000, y: 878, width: 50, height: 22), screen: screen, visible: visible) == NSPoint(x: 1000, y: 760))
+        precondition(TimerLayout.panelOrigin(anchor: NSRect(x: 1400, y: 878, width: 40, height: 22), screen: screen, visible: visible) == NSPoint(x: 1112, y: 760))
+        let otherScreen = NSRect(x: -1440, y: 900, width: 1440, height: 900)
+        let otherVisible = NSRect(x: -1440, y: 900, width: 1440, height: 876)
+        precondition(TimerLayout.panelOrigin(anchor: NSRect(x: -1000, y: 1778, width: 50, height: 22), screen: otherScreen, visible: otherVisible) == NSPoint(x: -1000, y: 1660))
+        func waitForPanel() {
+            let timeout = Date().addingTimeInterval(1.3)
+            while !panelPresented && Date() < timeout {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+            }
+        }
+        let presetDefaults = ValidationDefaults.make("app.pomo.preset-checks")
+        defer { presetDefaults.removePersistentDomain(forName: "app.pomo.preset-checks") }
+        presetDefaults.set([7, 12, 30], forKey: "presets")
+        let migrated = TimerStore(defaults: presetDefaults, restore: false)
+        precondition(migrated.presets == [7, 12, 30, 45])
+        migrated.presets[3] = 60
+        precondition(migrated.floatingFontSize == TimerStore.defaultFloatingFontSize)
+        migrated.setFloatingFontSize(1)
+        precondition(migrated.floatingFontSize == 20)
+        migrated.setFloatingFontSize(200)
+        precondition(migrated.floatingFontSize == 72)
+        migrated.setFloatingFontSize(.nan)
+        precondition(migrated.floatingFontSize == TimerStore.defaultFloatingFontSize)
+        migrated.setFloatingFontSize(36)
+        let reloaded = TimerStore(defaults: presetDefaults, restore: false)
+        precondition(reloaded.presets == [7, 12, 30, 60])
+        precondition(reloaded.floatingFontSize == 36)
+        presetDefaults.set(999.0, forKey: "floatingFontSize")
+        precondition(TimerStore(defaults: presetDefaults, restore: false).floatingFontSize == 72)
+        reloaded.volume = 0
+        reloaded.preset(reloaded.presets[3])
+        precondition(reloaded.phase == .running && reloaded.time == "1:00:00")
+        reloaded.cancel()
+        reloaded.presets = [nil, 12, nil, 60]
+        let optionalPresets = TimerStore(defaults: presetDefaults, restore: false)
+        precondition(optionalPresets.presets == [nil, 12, nil, 60])
+        precondition(optionalPresets.enabledPresets == [12, 60])
+        optionalPresets.preset(nil)
+        precondition(optionalPresets.phase == .idle)
+        optionalPresets.presets = [nil, nil, nil, nil]
+        let emptyPresets = TimerStore(defaults: presetDefaults, restore: false)
+        precondition(emptyPresets.presets.count == 4 && emptyPresets.enabledPresets.isEmpty)
+        emptyPresets.presets = [nil, nil, nil, 45]
+        precondition(emptyPresets.enabledPresets == [45])
+        emptyPresets.volume = 0; emptyPresets.preset(emptyPresets.enabledPresets[0])
+        precondition(emptyPresets.time == "45:00" && emptyPresets.phase == .running)
+        emptyPresets.cancel()
+        precondition(store.presets == TimerStore.defaultPresets.map(Optional.some))
+        precondition(item.isVisible && item.button?.image?.isTemplate == true)
+        store.expanded = false; refresh()
+        precondition(item.button?.title == "" && item.length == 24)
+        store.expanded = true; refresh()
+        precondition(item.button?.image?.isTemplate == true && item.length > 24)
+        store.select(600); refresh()
+        precondition(item.button?.accessibilityValue() as? String == "10:00")
+        store.select(3600); refresh()
+        precondition(item.button?.accessibilityValue() as? String == "1h 00m")
+        store.volume = 0
+        store.preset(5)
+        precondition(store.phase == .running && store.time == "05:00")
+        store.primary()
+        precondition(store.phase == .paused)
+        precondition(store.showsPresetControls && store.canEditDuration)
+        store.primary()
+        precondition(store.phase == .running)
+        store.restart()
+        precondition(store.time == "05:00")
+        store.cancel()
+        precondition(store.phase == .idle)
+        store.floating = true; refresh()
+        precondition(floatingPanel.isVisible && floatingPanel.contentView != nil)
+        let initialSize = floatingPanel.frame.size
+        let right = floatingPanel.frame.maxX
+        for pointSize in [20.0, 72, TimerStore.defaultFloatingFontSize] {
+            store.setFloatingFontSize(pointSize); refresh()
+            precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: pointSize))
+            precondition(abs(floatingPanel.frame.maxX - right) < 1)
+            if pointSize == 20 { precondition(floatingPanel.frame.height <= initialSize.height) }
+            if pointSize == 72 { precondition(floatingPanel.frame.height > initialSize.height) }
+        }
+        store.floating = false; refresh()
+        precondition(!floatingPanel.isVisible && floatingPanel.contentView == nil)
+        showPanel()
+        precondition(!panelPresented)
+        hidePanel(animated: false)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        precondition(!panelPresented && panelPositionTimer == nil)
+        showPanel()
+        waitForPanel()
+        precondition(panel.isVisible && panel.contentView != nil)
+        if let origin = statusPanelOrigin { precondition(panel.frame.origin == origin) }
+        precondition(panel.frame.size == TimerLayout.panelSize)
+        precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished))
+        precondition(NSScreen.screens.contains { $0.visibleFrame.contains(panel.frame) })
+        hidePanel(animated: false)
+        precondition(panel.contentView == nil)
+        store.select(60); store.primary()
+        store.floating = true; refresh()
+        let floatingRight = floatingPanel.frame.maxX
+        store.tick(at: Date().addingTimeInterval(61))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        precondition(store.phase == .finished && !panelPresented && !panel.isVisible)
+        precondition(floatingPanel.isVisible)
+        refresh()
+        precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: true))
+        precondition(abs(floatingPanel.frame.maxX - floatingRight) < 1)
+        for pointSize in [20.0, 72, TimerStore.defaultFloatingFontSize] {
+            store.setFloatingFontSize(pointSize); refresh()
+            precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: pointSize, finished: true))
+        }
+        store.primary(); refresh()
+        precondition(store.phase == .idle)
+        precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize))
+        store.floating = false; refresh()
+        store.select(60); store.primary()
+        store.tick(at: Date().addingTimeInterval(61))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        precondition(!panelPresented && !panel.isVisible, "Expiry must not open a hidden panel, even without the floating display")
+        store.cancel()
+        store.primary()
+        showPanel(); waitForPanel()
+        store.tick(at: Date().addingTimeInterval(61))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        precondition(store.phase == .finished && panelPresented && panel.isVisible, "Expiry must keep an already-open panel visible")
+        store.primary()
+        showPreferences()
+        precondition(preferencesWindow?.isVisible == true)
+        precondition(preferencesWindow?.contentView?.frame.size == TimerLayout.preferencesSize())
+        preferencesWindow?.close()
+        precondition(preferencesWindow?.contentView == nil)
+        showPreferences()
+        precondition(preferencesWindow?.contentView?.frame.size == TimerLayout.preferencesSize())
+        preferencesWindow?.close()
+        hidePanel(animated: false)
+        print("PASS app integration: presets, pause/resume, restart/cancel, compact menu bar panel, floating windows, nonintrusive expiry, acknowledgement, preferences")
+        UserDefaults.standard.removePersistentDomain(forName: "app.pomo.smoke")
+    }
+
+    private func runSchedulingChecks() {
+        let suite = "app.pomo.scheduling-checks"
+        let defaults = ValidationDefaults.make(suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var timer: TimerStore? = TimerStore(defaults: defaults)
+        timer!.volume = 0
+        var changes = 0
+        let observation = timer!.objectWillChange.sink { changes += 1 }
+        defer { observation.cancel() }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+        precondition(changes == 0, "Idle timers must not publish periodic updates")
+        timer!.preset(5)
+        let started = changes
+        RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        precondition(changes > started && timer!.countdown.remaining < 300)
+        timer!.primary()
+        let paused = changes
+        RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        precondition(changes == paused, "Paused timers must not publish periodic updates")
+        timer!.restart()
+        let restarted = changes
+        RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        precondition(changes > restarted, "Restart must resume automatic ticks")
+        timer!.cancel()
+        let cancelled = changes
+        RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        precondition(changes == cancelled, "Cancel must stop periodic updates")
+        timer!.primary()
+        weak var released: TimerStore?
+        released = timer
+        timer = nil
+        precondition(released == nil, "The scheduled timer must not retain its store")
+
+        var saved = Countdown()
+        saved.select(60)
+        saved.start(at: Date().addingTimeInterval(-59.7))
+        defaults.set(try! JSONEncoder().encode(saved), forKey: "countdown")
+        let restored = TimerStore(defaults: defaults)
+        var completions = 0
+        restored.onFinish = { completions += 1 }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        precondition(restored.phase == .finished && completions == 1,
+                     "A restored timer must expire at its fractional deadline")
+        restored.cancel()
+        print("PASS timer scheduling: idle, running, pause, restart, cancel, release and restored expiry")
+    }
+}
+
+// Keep ServiceManagement imports separate from view code.
+import ServiceManagement
+private enum ServiceLogin {
+    static var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
+}

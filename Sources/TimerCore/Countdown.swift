@@ -1,0 +1,94 @@
+import Foundation
+
+public struct Countdown: Codable, Equatable {
+    public enum Phase: String, Codable { case idle, running, paused, finished }
+    public static let maximumDuration: TimeInterval = 7 * 24 * 60 * 60
+    public private(set) var phase: Phase = .idle
+    public private(set) var duration: TimeInterval = 25 * 60
+    public private(set) var remaining: TimeInterval = 25 * 60
+    public private(set) var deadline: Date?
+
+    public init() {}
+
+    public mutating func select(_ seconds: TimeInterval) {
+        guard (phase == .idle || phase == .paused), seconds.isFinite else { return }
+        phase = .idle
+        deadline = nil
+        duration = min(Self.maximumDuration, max(1, seconds.rounded()))
+        remaining = duration
+    }
+
+    public mutating func start(at now: Date = Date()) {
+        guard phase == .idle || phase == .paused else { return }
+        deadline = now.addingTimeInterval(remaining)
+        phase = .running
+    }
+
+    public mutating func tick(at now: Date = Date()) {
+        guard phase == .running, let deadline else { return }
+        remaining = max(0, deadline.timeIntervalSince(now))
+        if remaining == 0 { phase = .finished; self.deadline = nil }
+    }
+
+    public mutating func pause(at now: Date = Date()) {
+        guard phase == .running else { return }
+        tick(at: now)
+        if phase == .running { phase = .paused; deadline = nil }
+    }
+
+    public mutating func restart(at now: Date = Date()) {
+        remaining = duration
+        deadline = now.addingTimeInterval(duration)
+        phase = .running
+    }
+
+    public mutating func cancel() {
+        phase = .idle
+        remaining = duration
+        deadline = nil
+    }
+
+    public static func formatted(_ seconds: TimeInterval) -> String {
+        let value = seconds.isFinite ? Int(ceil(min(max(seconds, 0), maximumDuration))) : 0
+        if value >= 3600 {
+            return String(format: "%d:%02d:%02d", value / 3600, value / 60 % 60, value % 60)
+        }
+        return String(format: "%02d:%02d", value / 60, value % 60)
+    }
+
+    /// Plain numbers are minutes; accepts units, colon times, and local end times.
+    public static func parse(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> TimeInterval? {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        func captures(_ pattern: String) -> [String]? {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) else { return nil }
+            return (1..<match.numberOfRanges).map { index in
+                Range(match.range(at: index), in: value).map { String(value[$0]) } ?? ""
+            }
+        }
+        let seconds: TimeInterval
+        if let parts = captures(#"^(\d+(?:\.\d+)?)\s*(s|sec|secs|m|min|mins|h|hr|hrs)?$"#),
+           let number = Double(parts[0]) {
+            let multiplier: Double = parts[1].hasPrefix("s") ? 1 : parts[1].hasPrefix("h") ? 3600 : 60
+            seconds = number * multiplier
+        } else if let parts = captures(#"^(\d+)\s*(?:h|hr)\s*(\d+)\s*(?:m|min)?$"#),
+                  let hours = Double(parts[0]), let minutes = Double(parts[1]) {
+            seconds = hours * 3600 + minutes * 60
+        } else if let parts = captures(#"^until\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)$"#),
+                  let hour = Int(parts[0]), (1...12).contains(hour),
+                  let minute = Int(parts[1].isEmpty ? "0" : parts[1]), minute < 60 {
+            let hour24 = hour % 12 + (parts[2] == "pm" ? 12 : 0)
+            guard let end = calendar.nextDate(after: now, matching: DateComponents(hour: hour24, minute: minute, second: 0), matchingPolicy: .nextTime) else { return nil }
+            seconds = end.timeIntervalSince(now)
+        } else {
+            let parts = value.split(separator: ":", omittingEmptySubsequences: false)
+            guard (2...3).contains(parts.count),
+                  parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return nil }
+            let values = parts.compactMap { Double($0) }
+            guard values.count == parts.count, values.dropFirst().allSatisfy({ $0 < 60 }) else { return nil }
+            seconds = values.reduce(0) { $0 * 60 + $1 }
+        }
+        guard seconds.isFinite, seconds.rounded() >= 1, seconds <= maximumDuration else { return nil }
+        return seconds.rounded()
+    }
+}
