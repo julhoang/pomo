@@ -34,7 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var appDefaults: UserDefaults {
         CommandLine.arguments.contains("--smoke") ? UserDefaults(suiteName: "app.pomo.smoke")! : .standard
     }
-    private var item: NSStatusItem!
+    private var item: NSStatusItem?
+    private var statusButton: NSButton?
     private var panel: TimerPanel!
     private var floatingPanel: NSPanel!
     private var preferencesWindow: NSWindow?
@@ -43,21 +44,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var localMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if let index = CommandLine.arguments.firstIndex(of: "--render"), CommandLine.arguments.count > index + 1 {
+        if let index = CommandLine.arguments.firstIndex(of: "--render") {
+            guard CommandLine.arguments.count > index + 1 else {
+                fputs("Usage: Pomo --render DIRECTORY\n", stderr)
+                exit(2)
+            }
             VisualValidation.render(to: CommandLine.arguments[index + 1])
             NSApp.terminate(nil)
             return
         }
         normalLaunch = true
         NSApp.setActivationPolicy(.accessory)
-        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        // Persist the menu bar position across launches.
-        item.autosaveName = "PomoStatusItem"
-        item.isVisible = true
-        item.button?.target = self
-        item.button?.action = #selector(togglePanel)
-        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.setAccessibilityLabel("Pomo")
+        if validationMode {
+            // A real status item can register Pomo under the tool running the checks.
+            statusButton = NSButton(frame: .zero)
+        } else {
+            let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            status.autosaveName = "PomoStatusItem"
+            status.isVisible = true
+            item = status
+            statusButton = status.button
+        }
+        statusButton?.target = self
+        statusButton?.action = #selector(togglePanel)
+        statusButton?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        statusButton?.setAccessibilityLabel("Pomo")
 
         panel = TimerPanel(contentRect: NSRect(origin: .zero, size: TimerLayout.panelSize),
                            styleMask: [.borderless], backing: .buffered, defer: false)
@@ -127,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             menu.addItem(.separator())
             menu.addItem(withTitle: "Settings", action: #selector(showPreferences), keyEquivalent: ",").target = self
             menu.addItem(withTitle: "Quit Pomo", action: #selector(quit), keyEquivalent: "q").target = self
-            if let button = item.button { menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button) }
+            if let button = statusButton { menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button) }
         } else if panelPresented { hidePanel() }
         else { showPanel() }
     }
@@ -147,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private var statusPanelOrigin: NSPoint? {
-        guard let button = item?.button, let window = button.window else { return nil }
+        guard let button = statusButton, let window = button.window else { return nil }
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
         // Use geometry rather than the proxy window's screen, which can still
         // point at the wrong display while the status item is being placed.
@@ -157,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func updatePanelPosition() {
-        let origin = statusPanelOrigin
+        let origin = validationMode ? fallbackPanelOrigin : statusPanelOrigin
         if panelPresented {
             if let origin, panel.frame.origin != origin { panel.setFrameOrigin(origin) }
             return
@@ -197,7 +208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setVisibility(panel, visible: true)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
-        item.button?.highlight(true)
+        statusButton?.highlight(true)
     }
 
     private func hidePanel(animated: Bool = true) {
@@ -207,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         previousPanelOrigin = nil
         guard panelPresented else { return }
         panelPresented = false
-        item.button?.highlight(false)
+        statusButton?.highlight(false)
         setVisibility(panel, visible: false, animated: animated)
     }
 
@@ -308,7 +319,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc private func screenChanged() { constrainFloating(); if panelPositionTimer != nil { updatePanelPosition() } }
 
     private func refresh() {
-        guard item != nil else { return }
+        guard statusButton != nil else { return }
         updateStatusItem()
         let floatingSize = TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished)
         if floatingPanel.frame.size != floatingSize {
@@ -340,7 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func updateStatusItem() {
-        guard let button = item.button else { return }
+        guard let button = statusButton else { return }
         let label = store.badgeLabel
         let active = store.phase == .running || store.phase == .finished
         let progress = store.expanded ? 0 : Int(store.countdown.remaining / max(1, store.countdown.duration) * 120)
@@ -388,7 +399,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return true
         }
         image.isTemplate = true
-        item.length = width
+        item?.length = width
         button.image = image
         button.title = ""
         button.imagePosition = .imageOnly
@@ -497,15 +508,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         precondition(emptyPresets.time == "45:00" && emptyPresets.phase == .running)
         emptyPresets.cancel()
         precondition(store.presets == TimerStore.defaultPresets.map(Optional.some))
-        precondition(item.isVisible && item.button?.image?.isTemplate == true)
+        precondition(item == nil && statusButton?.window == nil && statusButton?.image?.isTemplate == true)
         store.expanded = false; refresh()
-        precondition(item.button?.title == "" && item.length == 24)
+        precondition(statusButton?.title == "" && statusButton?.image?.size.width == 24)
         store.expanded = true; refresh()
-        precondition(item.button?.image?.isTemplate == true && item.length > 24)
+        precondition(statusButton?.image?.isTemplate == true && statusButton?.image?.size.width == 50)
         store.select(600); refresh()
-        precondition(item.button?.accessibilityValue() as? String == "10:00")
+        precondition(statusButton?.accessibilityValue() as? String == "10:00")
         store.select(3600); refresh()
-        precondition(item.button?.accessibilityValue() as? String == "1h 00m")
+        precondition(statusButton?.accessibilityValue() as? String == "1h 00m")
         store.volume = 0
         store.preset(5)
         precondition(store.phase == .running && store.time == "05:00")

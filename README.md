@@ -16,9 +16,15 @@ A small macOS menu bar timer for focused work, breaks and everyday reminders. Se
 
 Requires **macOS 13 or later**.
 
-Copy `Pomo.app` to your **Applications** folder, then open it. Pomo lives in the menu bar and does not appear in the Dock.
+Run `Scripts/build-app.sh` from the project root to build, sign and install the release in `/Applications/Pomo.app`. The script verifies the staged copy before replacing an existing Pomo bundle. It leaves running apps alone. Quit any running copy and open **Pomo** from **Applications** in Finder to use the update.
 
-This repository contains the source code; a prebuilt app or installer is not included.
+Use `Scripts/build-app.sh --no-install` for a release in `dist/Pomo.app` only. Debug builds (`Scripts/build-app.sh debug`) also stay in `dist`.
+
+### Development checks
+
+Run `Scripts/test.sh` for timer logic. After building, run `dist/Pomo.app/Contents/MacOS/Pomo --smoke` for native window checks. Smoke tests use an offscreen button and never register a menu bar item. Screenshot mode (`--render DIRECTORY`) also skips registration.
+
+For normal use, launch from Finder. Running the executable directly or using `swift run Pomo` from a host like Orca can cause Control Center to group Pomo under that host. Builds and checks leave existing Control Center preferences untouched.
 
 ## Getting started
 

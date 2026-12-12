@@ -2,7 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-configuration="${1:-release}"
+configuration=release
+install=yes
+for argument in "$@"; do
+    case "$argument" in
+        debug|release) configuration="$argument" ;;
+        --no-install) install=no ;;
+        *) echo "Usage: $0 [release|debug] [--no-install]" >&2; exit 2 ;;
+    esac
+done
 swift build -c "$configuration" --product Pomo --disable-sandbox
 binary_directory="$(swift build -c "$configuration" --show-bin-path)"
 app="dist/Pomo.app"
@@ -16,4 +24,10 @@ cp -R Sources/Pomo/Fonts "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 python3 Scripts/generate-assets.py "$app/Contents/Resources"
 codesign --force --sign - "$app"
+codesign --verify --strict "$app"
 echo "Built $PWD/$app"
+
+# Never launch the menu bar process from a build or test host.
+if [[ "$configuration" == release && "$install" == yes ]]; then
+    swift Scripts/install-app.swift
+fi
