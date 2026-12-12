@@ -40,6 +40,7 @@ jobs:
       - name: Test timer logic
         run: Scripts/test.sh
       - name: Build and verify the app
+        id: build
         run: Scripts/build-app.sh --no-install
       - name: Check native windows
         run: |
@@ -50,6 +51,7 @@ jobs:
           fi
 
       - name: Measure performance and compare with main
+        if: "!cancelled() && steps.build.outcome == 'success'"
         run: |
           if [[ "$(stat -f %Su /dev/console)" == "$(whoami)" ]]; then
             python3 Scripts/performance.py ci

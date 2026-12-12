@@ -591,6 +591,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func runSmokeChecks() {
+        // Preserve the last completed check if a release-build precondition traps in CI.
+        setbuf(stdout, nil)
         runSchedulingChecks()
         CompletionValidation.run()
         let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
