@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pomo — A menu bar timer for Mac</title>
+<meta name="description" content="Type a duration or deadline and keep the countdown in your Mac’s menu bar. Pomo works offline, with no accounts or tracking.">
+<link rel="icon" href="icon.png">
+<style>
+* { box-sizing:border-box }
+body { margin:auto; width:min(1080px,92%); background:#fcfbf9; color:#1b1b1b; font:16px/1.5 system-ui,sans-serif; letter-spacing:-.01em }
+body { display:flex; flex-direction:column; min-height:100vh; min-height:100svh }
+header,nav,strong,footer,.download,.bar { display:flex; align-items:center }
+.credit { margin-top:auto; text-align:center; padding:12px 0 24px }
+header,footer { justify-content:space-between; padding:26px 0 }
+strong { font-size:22px; letter-spacing:-.025em; gap:8px }
+nav { gap:26px; font-size:14px; font-weight:550 }
+a { color:inherit; text-decoration:none }
+a:hover { text-decoration:underline; text-underline-offset:4px }
+main { text-align:center }
+h1 { font-size:clamp(48px,6.1vw,86px); letter-spacing:-.033em; line-height:1.04; margin:clamp(36px,6vh,80px) auto 18px; font-weight:650; text-wrap:balance }
+span { color:#f6412f }
+p { margin:auto; font-size:clamp(17px,2vw,21px); color:#575551; text-wrap:balance }
+.download { width:fit-content; margin:28px auto 12px; padding:14px 23px; background:#1b1b1b; color:white; font-weight:600; border-radius:14px; gap:10px }
+.download:hover { background:#383838; text-decoration:none }
+small,footer { font-size:13px; color:#65635f }
+small a,footer a { text-decoration:underline; text-underline-offset:3px }
+figure { margin:44px 0 0; overflow:hidden; border-radius:24px; height:clamp(310px,37vh,440px); background:#eae6df url(hills.svg) center/cover }
+figure { position:relative; container-type:inline-size }
+.bar { display:grid; grid-template-columns:1fr auto; grid-template-rows:32px auto; background:linear-gradient(#ffffff99 32px, transparent 32px); align-items:start }
+.status { grid-column:2; display:flex; align-items:center; justify-content:flex-end; gap:19px; padding-right:16px; height:32px; min-width:min(328px,100cqw); font:550 13px -apple-system,system-ui,sans-serif; white-space:nowrap; color:#242424 }
+.badge { display:grid; place-items:center; width:50px; height:32px }
+.badge b { background:#242424; color:#e1e1df; width:48px; border-radius:6px; font:600 11px/16px -apple-system,system-ui,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:0 }
+.status svg { width:16px; height:16px; fill:currentColor }
+.status .volume { width:20px; height:20px }
+.status .wifi { width:18px; height:18px }
+.status .language { background:#242424; color:#f4f4f3; border-radius:4px; width:22px; font:650 11px/16px system-ui }
+@container (max-width:490px) {
+  .status { gap:14px; padding-right:12px }
+  .status .extra { display:none }
+}
+@container (max-width:350px) {
+  .status { gap:10px }
+  .status .search { display:none }
+}
+.panel { grid-area:2 / 2; width:min(320px,100cqw - 16px); height:auto; margin:8px 0 0 0; filter:drop-shadow(0 12px 18px #19191630) drop-shadow(0 1px 2px #19191620) }
+@container (max-width:335px) { .panel { margin-left:8px } }
+@media(max-width:600px) {
+  header { padding:18px 0 }
+  nav { gap:14px }
+  figure { margin-top:32px; border-radius:18px }
+  footer { flex-direction:column; gap:8px }
+}
+figcaption { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.demo { background:linear-gradient(145deg,#f5f5f5,#ececec); border-radius:16px; padding:16px; box-shadow:inset 0 0 0 1px #fffc; text-align:left; font:550 12px/14px system-ui }
+.entry,.chips { display:flex; align-items:center }
+.entry { position:relative; overflow:hidden; height:40px; padding:0 8px 0 12px; background:#fafafa; border-radius:10px; box-shadow:inset 0 0 0 1px #e3e3e3; justify-content:space-between }
+.entry::after { content:""; position:absolute; bottom:0; left:0; height:3px; width:var(--progress,0%); background:#D9482B }
+#value,#floating { font:350 18px/22px system-ui; font-variant-numeric:tabular-nums }
+#action { padding:0 10px; line-height:24px; border-radius:7px; color:white; background:#191919; font-weight:650 }
+#hint { height:22px; padding-top:8px; overflow:hidden; color:#4d4943; font-size:11px }
+.chips { gap:min(8px,1.8cqw); margin-top:10px; height:28px }
+.chips b { border:1px solid #0001; border-radius:20px; background:#fafafa; padding:0 min(11px,2.6cqw); line-height:26px; font-weight:600 }
+.chips::after { content:"•••"; margin-left:auto; color:#4d4943; letter-spacing:2px; font-size:10px }
+.presets b:last-child { white-space:nowrap; margin-left:auto; background:#0001 }
+.presets::after { margin-left:2px }
+.running { gap:18px }
+[data-stage=typing] .entry { box-shadow:inset 0 0 0 1px #191919 }
+[data-stage=typing] #value { border-right:1px solid }
+#value:empty::after { content:"Type a time, like 10m or 1h30"; font:350 12px system-ui; color:#666; position:absolute; left:16px; top:12px }
+[data-stage=typing] .badge b,#value:empty + #action { background:transparent; color:#222; box-shadow:inset 0 0 0 1px }
+#hint:empty { height:0; padding-top:0; opacity:0 }
+.demo { position:relative }
+.running { position:absolute; bottom:16px; left:16px; right:16px }
+[data-stage=typing] .running,figure:not([data-stage=typing]) .presets { opacity:0; transform:translateY(3px) }
+#floating { position:absolute; right:16px; top:40px; color:white; background:black; font-size:20px; line-height:42px; width:98px; border-radius:14px; box-shadow:0 6px 18px #0002 }
+#playback { position:absolute; bottom:14px; left:16px; border-radius:20px; background:#171918cc; color:white }
+button { vertical-align:middle; border:none; background:none; color:inherit; font:550 12px system-ui; cursor:pointer; border-radius:20px; height:34px; padding:0 13px }
+button:hover { background:#ffffff26 }
+#replay { padding:0 10px }
+#replay svg { display:block }
+@media(prefers-reduced-motion:no-preference) {
+  figure { --ease:cubic-bezier(.2,.8,.2,1) }
+  #hint { transition:height .24s var(--ease), padding .24s var(--ease), opacity .18s }
+  .chips,.demo,#floating { transition:opacity .16s, transform .28s var(--ease) }
+  .badge b,#action,.entry { transition:background-color .18s, color .18s, box-shadow .18s }
+  .demo { transform-origin:24px top }
+  #floating { transform-origin:top right }
+  [data-stage=floating] .demo { opacity:0; transform:translateY(-5px) scale(.98) }
+  figure:not([data-stage=floating]) #floating { opacity:0; transform:translateY(-4px) scale(.94) }
+  [data-stage=floating] #floating,[data-stage=typing] .demo { transition-delay:.14s }
+  [data-stage=running] #value { animation:reveal .24s var(--ease) }
+  [data-stage=running] .entry::after { width:100%; transform-origin:left; animation:fill var(--duration) linear }
+  figure[data-paused] .entry::after { animation-play-state:paused }
+  @keyframes reveal { from { opacity:0; transform:translateY(4px) } }
+  @keyframes fill { from { transform:scaleX(0) } to { transform:scaleX(1) } }
+}
+@media(prefers-reduced-motion:reduce) {
+  [data-stage=floating] .demo,figure:not([data-stage=floating]) #floating { visibility:hidden }
+}
+</style>
+<header>
+  <strong><img src="icon.png" width="38" height="38" alt="">Pomo</strong>
+  <nav>
+    <a href="https://github.com/julhoang/pomo/blob/main/USER_GUIDE.md">User guide</a>
+    <a href="https://github.com/julhoang/pomo">GitHub ↗</a>
+  </nav>
+</header>
+<main>
+  <h1>A timer for your menu bar<span>.</span></h1>
+  <p>Type “10m” or “until 3pm” and press Return.<br>Keep the countdown in sight while you work.</p>
+  <a class="download" href="https://github.com/julhoang/pomo/releases/download/v1.0.0/Pomo-1.0.0-unnotarized.dmg">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3"/></svg>
+    Download for Mac
+  </a>
+  <small>macOS 13+ · <a href="https://github.com/julhoang/pomo#install">First launch guide</a> (unnotarized)</small>
+  <figure>
+    <div class="bar">
+      <div class="status" aria-hidden="true">
+        <div class="badge"><b>10:00</b></div>
+        <svg class="extra volume" viewBox="0 0 20 20">
+          <path d="M2 7h3l3.6-3.2Q10 2.7 10 4.4v11.2q0 1.7-1.4.6L5 13H2q-1 0-1-1V8q0-1 1-1"/>
+          <path d="M12 8a3.5 3.5 0 0 1 0 4m2-6a6.5 6.5 0 0 1 0 8m2-10a9.5 9.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+        </svg>
+        <svg class="extra" viewBox="0 0 16 16">
+          <path d="m4 4 9 8-5 3V1l5 3-9 8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        <svg class="extra" viewBox="0 0 16 16">
+          <circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M6.2 5.6q0-.8.7-.4l4 2.4q.6.4 0 .8l-4 2.4q-.7.4-.7-.4Z"/>
+        </svg>
+        <b class="extra language">US</b>
+        <svg class="wifi" viewBox="0 0 18 18">
+          <path d="M.3 5.5a13 13 0 0 1 17.4 0L16 7.4a10.5 10.5 0 0 0-14 0Zm2.8 3.2a9 9 0 0 1 11.8 0l-1.7 1.9a6.5 6.5 0 0 0-8.4 0Zm2.8 3.2a4.8 4.8 0 0 1 6.2 0L9.4 15q-.4.4-.8 0Z"/>
+        </svg>
+        <svg class="search" viewBox="0 0 16 16">
+          <circle cx="6.7" cy="6.7" r="4.8" fill="none" stroke="currentColor" stroke-width="1.7"/>
+          <path d="m10.3 10.3 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg viewBox="0 0 16 16">
+          <rect x="2" y="1.8" width="12" height="4.6" rx="2.3" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <circle cx="11.4" cy="4.1" r="1.5"/>
+          <rect x="1.3" y="9" width="13.4" height="6" rx="3"/>
+          <circle cx="4.5" cy="12" r="1.8" fill="#f4f4f3"/>
+        </svg>
+        <time datetime="2026-11-11T11:11">Nov 11, 11:11 AM</time>
+      </div>
+      <div class="panel demo" aria-hidden="true">
+        <div class="entry"><div id="value">10:00</div><b id="action">Pause</b></div>
+        <div id="hint">10m · ends 11:21 AM</div>
+        <div class="chips presets"><b>5m</b><b>10m</b><b>25m</b><b><svg width="13" height="13" viewBox="0 0 16 16" style="vertical-align:-2px" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7a6 6 0 1 1 1 4M.5 5 2 7l2-2M8 4v4l2 2"/></svg> &nbsp;17m</b></div>
+        <div class="chips running"><b>↻ &nbsp;Restart</b>Cancel</div>
+      </div>
+    </div>
+    <div id="floating" aria-hidden="true" hidden></div>
+    <div id="playback" hidden>
+      <button id="toggle" type="button">Pause demo</button>
+      <button id="replay" type="button" aria-label="Replay demo">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a5.5 5.5 0 1 1 0 5M3 2v4h4"/></svg>
+      </button>
+    </div>
+    <figcaption>Type 10m and press Return. The menu bar counts down while you work. Press ⌘F while the menu is open to keep a floating countdown visible after it closes.</figcaption>
+  </figure>
+  <script src="demo.js"></script>
+</main>
+<footer>
+  <div>Works offline. No accounts or tracking.</div>
+  <a href="https://github.com/julhoang/pomo/releases">Release notes ↗</a>
+</footer>
+<small class="credit">Built with ❣️ by <a href="https://www.juliahoang.com/">Julia Hoang</a></small>
+</html>
