@@ -12,13 +12,11 @@ struct TimerPanelView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var draft = ""
-    @State private var finishedAt = Date()
     @FocusState private var inputFocused: Bool
 
     private var dark: Bool { scheme == .dark }
     private var idle: Bool { store.phase == .idle }
     private var hasInput: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var parsed: Double? { Countdown.parse(draft) }
     private var expanded: Bool { !idle || hasInput }
     private var size: CGSize { TimerLayout.panelSize(expanded: expanded) }
     private var ink: Color { dark ? Color(white: 0.94) : Color(red: 0.102, green: 0.102, blue: 0.102) }
@@ -29,9 +27,10 @@ struct TimerPanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            inputBox
+            let parsed = idle ? Countdown.parse(draft) : nil
+            inputBox(parsed)
             if expanded {
-                Text(hint)
+                Text(hint(parsed))
                     .font(PopoverTypography.font(11, weight: .medium))
                     .foregroundColor(idle && parsed == nil ? Color(red: 0.7, green: 0.15, blue: 0.12) : secondary)
                     .lineLimit(1)
@@ -39,7 +38,7 @@ struct TimerPanelView: View {
                     .padding(.top, 8)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            controls.padding(.top, 8)
+            controls(parsed).padding(.top, 8)
         }
         .padding(16)
         .animation(motion, value: expanded)
@@ -64,14 +63,13 @@ struct TimerPanelView: View {
         .onChange(of: store.phase) { phase in
             if phase == .idle { draft = ""; inputFocused = true }
             else { inputFocused = false }
-            if phase == .finished { finishedAt = Date() }
         }
         .onExitCommand {
             if hasInput && idle { draft = "" } else { close() }
         }
     }
 
-    private var inputBox: some View {
+    private func inputBox(_ parsed: Double?) -> some View {
         HStack(spacing: 8) {
             if idle {
                 ZStack(alignment: .leading) {
@@ -133,7 +131,7 @@ struct TimerPanelView: View {
         }
     }
 
-    private var controls: some View {
+    private func controls(_ parsed: Double?) -> some View {
         HStack(spacing: 8) {
             if idle {
                 ForEach(Array(store.enabledPresets.prefix(3).enumerated()), id: \.offset) { _, minutes in
@@ -206,27 +204,32 @@ struct TimerPanelView: View {
     private var progress: Double {
         min(1, max(0, 1 - store.countdown.remaining / max(1, store.countdown.duration)))
     }
-    private var hint: String {
+    private func hint(_ parsed: Double?) -> String {
         if idle {
             guard let seconds = parsed else { return "Couldn’t read that" }
-            return duration(seconds) + " · ends " + clock(Date().addingTimeInterval(seconds))
+            return Self.duration(seconds) + " · ends " + clock(Date().addingTimeInterval(seconds))
         }
-        if store.phase == .finished { return "Finished at " + clock(finishedAt) }
-        if store.phase == .paused { return duration(store.countdown.duration) + " · paused" }
-        return duration(store.countdown.duration) + " · ends " + clock(store.countdown.deadline ?? Date())
+        if store.phase == .finished {
+            guard let end = store.countdown.finishedAt ?? store.completionStartedAt else { return "Finished" }
+            return "Finished at " + clock(end)
+        }
+        if store.phase == .paused { return Self.duration(store.countdown.duration) + " · paused" }
+        return Self.duration(store.countdown.duration) + " · ends " + clock(store.countdown.deadline ?? Date())
     }
     private func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
-    private func duration(_ seconds: Double) -> String {
+    static func duration(_ seconds: Double) -> String {
         let value = Int(seconds.rounded()), h = value / 3600, m = value / 60 % 60, s = value % 60
-        if h > 0 { return "\(h)h" + (m > 0 ? " \(m)m" : "") }
+        if h > 0 {
+            return "\(h)h" + (m > 0 ? " \(m)m" : "") + (s > 0 ? " \(s)s" : "")
+        }
         if m > 0 { return "\(m) min" + (s > 0 ? " \(s)s" : "") }
         return "\(s) sec"
     }
     private func shortDuration(_ seconds: Double) -> String {
-        seconds < 3600 && Int(seconds) % 60 == 0 ? "\(Int(seconds) / 60)m" : duration(seconds)
+        seconds < 3600 && Int(seconds) % 60 == 0 ? "\(Int(seconds) / 60)m" : Self.duration(seconds)
     }
     private func start() {
-        guard let seconds = parsed else { return }
+        guard let seconds = Countdown.parse(draft) else { return }
         store.startDuration(seconds)
     }
     private func primary() { if idle { start() } else { store.primary() } }

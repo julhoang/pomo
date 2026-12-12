@@ -23,6 +23,20 @@ check("Deadline accuracy without regular ticks") {
     timer.tick(at: start.addingTimeInterval(1000))
     try expect(timer.phase == .finished && timer.remaining == 0 && timer.deadline == nil)
 }
+check("Finished time survives late ticks and relaunch") {
+    var timer = Countdown()
+    timer.select(60); timer.start(at: start)
+    timer.tick(at: start.addingTimeInterval(500))
+    let data = try JSONEncoder().encode(timer)
+    var restored = try JSONDecoder().decode(Countdown.self, from: data)
+    try expect(restored.finishedAt == start.addingTimeInterval(60))
+    restored.restart(at: start)
+    try expect(restored.finishedAt == nil)
+    restored.pause(at: start.addingTimeInterval(60))
+    try expect(restored.finishedAt == start.addingTimeInterval(60))
+    restored.cancel()
+    try expect(restored.finishedAt == nil)
+}
 check("Pause, resume, restart and cancel") {
     var timer = Countdown()
     timer.select(1500); timer.start(at: start)

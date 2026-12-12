@@ -24,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }()
     private var animatePanelResizeDuringValidation = false
     private var normalLaunch = false
+    private var refreshPending = false
+    private var positionSave: Timer?
+    private var statusTooltip = ""
     private var statusSignature = ""
     private var panelPresented = false
     private var panelPositionTimer: Timer?
@@ -91,11 +94,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         store.onAutoStop = { [weak self] in self?.hidePanel() }
         subscription = store.objectWillChange.sink { [weak self] _ in
-            DispatchQueue.main.async { self?.refresh() }
-        }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            guard let self, !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
-            self.hidePanel()
+            guard let self, !self.refreshPending else { return }
+            self.refreshPending = true
+            DispatchQueue.main.async { [weak self] in
+                self?.refreshPending = false
+                self?.refresh()
+            }
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
             guard let self else { return event }
@@ -146,6 +150,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc func showPanel() {
         guard panel != nil else { return }
         if panelPositionTimer == nil {
+            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+                guard let self, !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
+                self.hidePanel()
+            }
             panelPresentationDeadline = Date().addingTimeInterval(1)
             previousPanelOrigin = nil
             let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -214,6 +222,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func hidePanel(animated: Bool = true) {
         panelPositionTimer?.invalidate()
         panelPositionTimer = nil
+        if let globalMonitor {
+            NSEvent.removeMonitor(globalMonitor)
+            self.globalMonitor = nil
+        }
         panelPresentationDeadline = nil
         previousPanelOrigin = nil
         guard panelPresented else { return }
@@ -321,25 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func refresh() {
         guard statusButton != nil else { return }
         updateStatusItem()
-        let floatingSize = TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished)
-        if floatingPanel.frame.size != floatingSize {
-            // Keep the top-right corner anchored as the Stop control expands.
-            var frame = floatingPanel.frame
-            frame.origin.x += frame.width - floatingSize.width
-            frame.origin.y += frame.height - floatingSize.height
-            frame.size = floatingSize
-            if floatingPanel.isVisible && !CommandLine.arguments.contains("--smoke")
-                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.26
-                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
-                    floatingPanel.animator().setFrame(frame, display: true)
-                }
-            } else {
-                floatingPanel.setFrame(frame, display: true)
-            }
-            constrainFloating()
-        }
+        if store.floating { resizeFloatingPanel() }
         if store.floating != floatingPresented {
             floatingPresented = store.floating
             setVisibility(floatingPanel, visible: floatingPresented)
@@ -350,27 +344,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private func resizeFloatingPanel() {
+        let floatingSize = TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished)
+        if floatingPanel.frame.size != floatingSize {
+            // Keep the top-right corner anchored as the Stop control expands.
+            var frame = floatingPanel.frame
+            frame.origin.x += frame.width - floatingSize.width
+            frame.origin.y += frame.height - floatingSize.height
+            frame.size = floatingSize
+            frame = constrainedFloatingFrame(frame)
+            if floatingPanel.isVisible && !CommandLine.arguments.contains("--smoke")
+                && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.26
+                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+                    floatingPanel.animator().setFrame(frame, display: true)
+                }
+            } else {
+                floatingPanel.setFrame(frame, display: true)
+            }
+        }
+    }
+
     private func updateStatusItem() {
         guard let button = statusButton else { return }
         let label = store.badgeLabel
         let active = store.phase == .running || store.phase == .finished
-        let progress = store.expanded ? 0 : Int(store.countdown.remaining / max(1, store.countdown.duration) * 120)
-        let signature = "\(label)|\(active)|\(store.expanded)|\(store.contrast)|\(progress)"
+        let tooltip = "Pomo — \(label)\(store.phase == .paused ? " (paused)" : "")"
+        if tooltip != statusTooltip {
+            statusTooltip = tooltip
+            button.toolTip = tooltip
+            button.setAccessibilityValue(label)
+        }
+        let fraction = min(1, max(0, store.countdown.remaining / max(1, store.countdown.duration)))
+        let progress = !store.expanded && active ? Int(fraction * 120) : 0
+        let signature = "\(store.expanded ? label : "icon")|\(active)|\(store.contrast)|\(progress)"
         guard signature != statusSignature else { return }
         statusSignature = signature
         // Keep the badge compact and stable; fit unusually long durations inside it.
         let badgeWidth: CGFloat = 50
         let width: CGFloat = store.expanded ? badgeWidth : 24
-        let preferredFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-        let preferredWidth = (label as NSString).size(withAttributes: [.font: preferredFont]).width
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 11 * min(1, (badgeWidth - 4) / max(1, preferredWidth)), weight: .semibold)
-        let textSize = (label as NSString).size(withAttributes: [.font: font])
         let expanded = store.expanded
         let contrast = store.contrast
-        let fraction = store.countdown.remaining / max(1, store.countdown.duration)
         let image = NSImage(size: NSSize(width: width, height: 22), flipped: false) { rect in
             let ink = NSColor.black.withAlphaComponent(contrast ? 1 : 0.9)
             if expanded {
+                let preferredFont = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+                let preferredWidth = (label as NSString).size(withAttributes: [.font: preferredFont]).width
+                let font = NSFont.monospacedDigitSystemFont(ofSize: 11 * min(1, (badgeWidth - 4) / max(1, preferredWidth)), weight: .semibold)
+                let textSize = (label as NSString).size(withAttributes: [.font: font])
                 let pill = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 3), xRadius: 6, yRadius: 6)
                 ink.set()
                 if active { pill.fill() }
@@ -403,9 +425,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         button.image = image
         button.title = ""
         button.imagePosition = .imageOnly
-        button.toolTip = "Pomo — \(label)\(store.phase == .paused ? " (paused)" : "")"
-        button.setAccessibilityLabel("Pomo")
-        button.setAccessibilityValue(label)
     }
 
     private func restoreFloatingPosition() {
@@ -419,15 +438,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func constrainFloating() {
         guard let floatingPanel else { return }
-        let frame = floatingPanel.frame
-        let screen = NSScreen.screens.first { $0.visibleFrame.intersects(frame) } ?? NSScreen.main
-        guard let visible = screen?.visibleFrame else { return }
-        floatingPanel.setFrameOrigin(NSPoint(x: max(visible.minX + 8, min(frame.minX, visible.maxX - frame.width - 8)),
-                                            y: max(visible.minY + 8, min(frame.minY, visible.maxY - frame.height - 8))))
+        let frame = constrainedFloatingFrame(floatingPanel.frame)
+        if frame != floatingPanel.frame { floatingPanel.setFrameOrigin(frame.origin) }
+    }
+
+    private func constrainedFloatingFrame(_ target: NSRect) -> NSRect {
+        // Pick the screen before expanding so overlap can't pull us onto a neighbour.
+        guard let visible = (floatingPanel.screen ?? NSScreen.main)?.visibleFrame else { return target }
+        var frame = target
+        frame.origin.x = max(visible.minX + 8, min(frame.minX, visible.maxX - frame.width - 8))
+        frame.origin.y = max(visible.minY + 8, min(frame.minY, visible.maxY - frame.height - 8))
+        return frame
     }
 
     func windowDidMove(_ notification: Notification) {
         guard notification.object as? NSWindow === floatingPanel else { return }
+        positionSave?.invalidate()
+        let timer = Timer(timeInterval: 0.25, repeats: false) { [weak self] _ in
+            self?.saveFloatingPosition()
+        }
+        positionSave = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func saveFloatingPosition() {
+        positionSave?.invalidate()
+        positionSave = nil
         appDefaults.set(NSStringFromPoint(floatingPanel.frame.origin), forKey: "floatingOrigin")
     }
 
@@ -440,6 +476,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         guard normalLaunch else { return }
         panelPositionTimer?.invalidate()
+        if positionSave != nil { saveFloatingPosition() }
         store.persist()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
@@ -511,6 +548,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         precondition(item == nil && statusButton?.window == nil && statusButton?.image?.isTemplate == true)
         store.expanded = false; refresh()
         precondition(statusButton?.title == "" && statusButton?.image?.size.width == 24)
+        precondition(TimerPanelView.duration(3659) == "1h 59s")
+        precondition(TimerPanelView.duration(3661) == "1h 1m 1s")
+        let hiddenSize = floatingPanel.frame.size
+        var starts = 0
+        let observer = store.objectWillChange.sink { starts += 1 }
+        store.startDuration(7201)
+        observer.cancel()
+        precondition(starts == 1 && store.recentDuration == 7201)
+        let deadline = store.countdown.deadline!
+        store.tick(at: deadline.addingTimeInterval(-7200)); refresh()
+        let icon = statusButton?.image
+        store.tick(at: deadline.addingTimeInterval(-7199)); refresh()
+        precondition(icon === statusButton?.image && statusButton?.toolTip == "Pomo — 1:59:59")
+        precondition(floatingPanel.frame.size == hiddenSize)
+        store.cancel()
         store.expanded = true; refresh()
         precondition(statusButton?.image?.isTemplate == true && statusButton?.image?.size.width == 50)
         store.select(600); refresh()
@@ -518,6 +570,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store.select(3600); refresh()
         precondition(statusButton?.accessibilityValue() as? String == "1h 00m")
         store.volume = 0
+        store.preset(5); store.primary(); refresh()
+        precondition(statusButton?.toolTip == "Pomo — 05:00 (paused)")
+        store.cancel(); refresh()
+        precondition(statusButton?.toolTip == "Pomo — 05:00")
         store.preset(5)
         precondition(store.phase == .running && store.time == "05:00")
         store.primary()
@@ -540,16 +596,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if pointSize == 20 { precondition(floatingPanel.frame.height <= initialSize.height) }
             if pointSize == 72 { precondition(floatingPanel.frame.height > initialSize.height) }
         }
+        let previousFrame = floatingPanel.frame
+        let bounds = floatingPanel.screen!.visibleFrame
+        floatingPanel.setFrameOrigin(NSPoint(x: bounds.minX + 8, y: bounds.minY + 8))
+        store.setFloatingFontSize(72); refresh()
+        precondition(bounds.contains(floatingPanel.frame))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        precondition(positionSave == nil && appDefaults.string(forKey: "floatingOrigin") == NSStringFromPoint(floatingPanel.frame.origin))
+        store.setFloatingFontSize(TimerStore.defaultFloatingFontSize); refresh()
+        floatingPanel.setFrame(previousFrame, display: true)
         store.floating = false; refresh()
         precondition(!floatingPanel.isVisible && floatingPanel.contentView == nil)
         showPanel()
         precondition(!panelPresented)
         hidePanel(animated: false)
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        precondition(!panelPresented && panelPositionTimer == nil)
+        precondition(!panelPresented && panelPositionTimer == nil && globalMonitor == nil)
         showPanel()
         waitForPanel()
-        precondition(panel.isVisible && panel.contentView != nil)
+        precondition(panel.isVisible && panel.contentView != nil && globalMonitor != nil)
         if let origin = statusPanelOrigin { precondition(panel.frame.origin == origin) }
         precondition(panel.frame.size == TimerLayout.panelSize)
         precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished))

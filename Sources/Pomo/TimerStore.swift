@@ -38,7 +38,8 @@ final class TimerStore: ObservableObject {
     @Published var contrast: Bool { didSet { defaults.set(contrast, forKey: "contrast") } }
     @Published var floating: Bool { didSet { defaults.set(floating, forKey: "floating") } }
     @Published private(set) var floatingFontSize: Double
-    @Published private(set) var recentDuration: Double
+    // Updated only alongside a published countdown replacement.
+    private(set) var recentDuration: Double
     @Published var loginEnabled = SMAppService.mainApp.status == .enabled
     @Published var loginError: String?
     var onFinish: (() -> Void)?
@@ -148,21 +149,23 @@ final class TimerStore: ObservableObject {
     func select(_ seconds: Double) { countdown.select(seconds); persist() }
     func startDuration(_ seconds: Double) {
         guard seconds.isFinite, seconds >= 1, seconds <= Countdown.maximumDuration else { return }
-        stopCompletion()
-        countdown.cancel()
-        countdown.select(seconds)
-        countdown.start()
-        if !enabledPresets.contains(where: { Double($0 * 60) == seconds }) {
+        if seconds != recentDuration && !enabledPresets.contains(where: { Double($0 * 60) == seconds }) {
             recentDuration = seconds
             defaults.set(seconds, forKey: "recentDuration")
         }
-        persist()
+        startNewCountdown(seconds)
     }
     func preset(_ minutes: Int?) {
         guard let minutes, minutes > 0 else { return }
-        stopCompletion(); countdown.cancel()
-        countdown.select(Double(min(10080, minutes)) * 60)
-        countdown.start(); persist()
+        startNewCountdown(Double(min(10080, minutes)) * 60)
+    }
+    private func startNewCountdown(_ seconds: Double) {
+        stopCompletion()
+        var next = Countdown()
+        next.select(seconds)
+        next.start()
+        countdown = next
+        persist()
     }
     func primary() {
         let previous = phase

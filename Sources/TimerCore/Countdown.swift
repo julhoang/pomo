@@ -7,6 +7,8 @@ public struct Countdown: Codable, Equatable {
     public private(set) var duration: TimeInterval = 25 * 60
     public private(set) var remaining: TimeInterval = 25 * 60
     public private(set) var deadline: Date?
+    // The alarm may start later if the Mac was asleep at the deadline.
+    public private(set) var finishedAt: Date?
 
     public init() {}
 
@@ -27,7 +29,11 @@ public struct Countdown: Codable, Equatable {
     public mutating func tick(at now: Date = Date()) {
         guard phase == .running, let deadline else { return }
         remaining = max(0, deadline.timeIntervalSince(now))
-        if remaining == 0 { phase = .finished; self.deadline = nil }
+        if remaining == 0 {
+            finishedAt = deadline
+            phase = .finished
+            self.deadline = nil
+        }
     }
 
     public mutating func pause(at now: Date = Date()) {
@@ -37,6 +43,7 @@ public struct Countdown: Codable, Equatable {
     }
 
     public mutating func restart(at now: Date = Date()) {
+        finishedAt = nil
         remaining = duration
         deadline = now.addingTimeInterval(duration)
         phase = .running
@@ -44,6 +51,7 @@ public struct Countdown: Codable, Equatable {
 
     public mutating func cancel() {
         phase = .idle
+        finishedAt = nil
         remaining = duration
         deadline = nil
     }
@@ -56,25 +64,29 @@ public struct Countdown: Codable, Equatable {
         return String(format: "%02d:%02d", value / 60, value % 60)
     }
 
+    private static let quantity = try! NSRegularExpression(pattern: #"^(\d+(?:\.\d+)?)\s*(s|sec|secs|m|min|mins|h|hr|hrs)?$"#)
+    private static let hoursMinutes = try! NSRegularExpression(pattern: #"^(\d+)\s*(?:h|hr)\s*(\d+)\s*(?:m|min)?$"#)
+    private static let endTime = try! NSRegularExpression(pattern: #"^until\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)$"#)
+
     /// Plain numbers are minutes; accepts units, colon times, and local end times.
     public static func parse(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> TimeInterval? {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        func captures(_ pattern: String) -> [String]? {
-            guard let regex = try? NSRegularExpression(pattern: pattern),
-                  let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) else { return nil }
+        guard !value.isEmpty else { return nil }
+        func captures(_ regex: NSRegularExpression) -> [String]? {
+            guard let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) else { return nil }
             return (1..<match.numberOfRanges).map { index in
                 Range(match.range(at: index), in: value).map { String(value[$0]) } ?? ""
             }
         }
         let seconds: TimeInterval
-        if let parts = captures(#"^(\d+(?:\.\d+)?)\s*(s|sec|secs|m|min|mins|h|hr|hrs)?$"#),
+        if let parts = captures(quantity),
            let number = Double(parts[0]) {
             let multiplier: Double = parts[1].hasPrefix("s") ? 1 : parts[1].hasPrefix("h") ? 3600 : 60
             seconds = number * multiplier
-        } else if let parts = captures(#"^(\d+)\s*(?:h|hr)\s*(\d+)\s*(?:m|min)?$"#),
+        } else if let parts = captures(hoursMinutes),
                   let hours = Double(parts[0]), let minutes = Double(parts[1]) {
             seconds = hours * 3600 + minutes * 60
-        } else if let parts = captures(#"^until\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)$"#),
+        } else if let parts = captures(endTime),
                   let hour = Int(parts[0]), (1...12).contains(hour),
                   let minute = Int(parts[1].isEmpty ? "0" : parts[1]), minute < 60 {
             let hour24 = hour % 12 + (parts[2] == "pm" ? 12 : 0)

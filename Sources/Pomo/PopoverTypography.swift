@@ -10,7 +10,14 @@ enum PopoverTypography {
         if let url { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
     }()
 
+    // Tabular countdowns of the same length have identical digit and colon counts.
+    private static var lastMeasurement: (size: CGFloat, length: Int, width: CGFloat)?
+
     static func countdownWidth(_ text: String, fontSize: CGFloat) -> CGFloat {
+        let length = text.utf8.count
+        if let cached = lastMeasurement, cached.size == fontSize, cached.length == length {
+            return cached.width
+        }
         _ = registered
         let font = NSFont(name: "Inter-Regular_Light", size: fontSize) ?? .systemFont(ofSize: fontSize, weight: .light)
         let descriptor = font.fontDescriptor.addingAttributes([.featureSettings: [
@@ -18,7 +25,9 @@ enum PopoverTypography {
              NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector]
         ]])
         let tabular = NSFont(descriptor: descriptor, size: fontSize) ?? font
-        return ceil((text as NSString).size(withAttributes: [.font: tabular]).width)
+        let width = ceil((text as NSString).size(withAttributes: [.font: tabular]).width)
+        lastMeasurement = (fontSize, length, width)
+        return width
     }
 
     static func font(_ size: CGFloat, weight: Font.Weight) -> Font {
