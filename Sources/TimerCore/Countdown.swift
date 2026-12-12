@@ -89,6 +89,18 @@ public struct Countdown: Codable, Equatable {
     private static let hoursMinutes = try! NSRegularExpression(pattern: #"^(\d+)\s*(?:h|hr)\s*(\d+)\s*(?:m|min)?$"#)
     private static let endTime = try! NSRegularExpression(pattern: #"^until\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)$"#)
 
+    // A partial hour, minute, or meridiem can still become a valid end time.
+    private static let partialEndTime = try! NSRegularExpression(
+        pattern: #"^until\s+(?:0|(?:0?[1-9]|1[0-2])(?::[0-5]?|(?::[0-5][0-9])?\s*[ap]?))$"#
+    )
+
+    public static func isIncompleteEndTime(_ text: String) -> Bool {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !value.isEmpty else { return false }
+        return "until".hasPrefix(value) ||
+            partialEndTime.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
+    }
+
     /// Plain numbers are minutes; accepts units, colon times, and local end times.
     public static func parse(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> TimeInterval? {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

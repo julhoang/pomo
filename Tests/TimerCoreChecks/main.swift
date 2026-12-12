@@ -129,6 +129,17 @@ check("Local end time rolls forward to the next day") {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!
     let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 14))!
+    for entry in ["until 3pm", "UNTIL 12:59 AM", "until  09:00pm"] {
+        for length in 1..<entry.count {
+            let prefix = String(entry.prefix(length))
+            try expect(Countdown.isIncompleteEndTime(prefix))
+            try expect(Countdown.parse(prefix) == nil)
+        }
+        try expect(!Countdown.isIncompleteEndTime(entry))
+    }
+    for typo in ["", "untli", "until3", "until x", "until 00", "until 13", "until 3:6", "until 3:1p", "until 3px", "coffee"] {
+        try expect(!Countdown.isIncompleteEndTime(typo))
+    }
     try expect(Countdown.parse("until 3pm", now: now, calendar: calendar) == 3600)
     try expect(Countdown.parse("until 1:30pm", now: now, calendar: calendar) == 84600)
     var timer = Countdown()

@@ -54,7 +54,7 @@ struct TimerPanelView: View {
     private var dark: Bool { scheme == .dark }
     private var idle: Bool { store.phase == .idle }
     private var hasInput: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var expanded: Bool { !idle || hasInput }
+    private var expanded: Bool { !idle || (hasInput && !Countdown.isIncompleteEndTime(draft)) }
     private var size: CGSize { TimerLayout.panelSize(expanded: expanded) }
     private var colors: PopoverPalette { PopoverPalette(dark: dark) }
     private var ink: Color { colors.ink }
@@ -78,6 +78,7 @@ struct TimerPanelView: View {
                     .font(PopoverTypography.font(11, weight: .medium))
                     .foregroundColor(idle && parsed == nil ? colors.danger : secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.9)
                     .frame(height: 14, alignment: .leading)
                     .padding(.top, 8)
                     .id(idle)
@@ -294,7 +295,12 @@ struct TimerPanelView: View {
     }
     private func hint(_ parsed: Double?) -> String {
         if idle {
-            guard let seconds = parsed else { return "Couldn’t read that" }
+            guard let seconds = parsed else {
+                let input = draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                return input.hasPrefix("unt")
+                    ? "Cannot parse time - Try until 3pm or until 3:30pm"
+                    : "Cannot parse time - Try 25s, 10m or 1h30"
+            }
             return Self.duration(seconds) + " · ends " + clock(Date().addingTimeInterval(seconds))
         }
         if store.phase == .finished {

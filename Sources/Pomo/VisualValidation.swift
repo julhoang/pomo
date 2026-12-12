@@ -16,7 +16,7 @@ enum VisualValidation {
             snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/idle-light.png")
             snapshot(TimerPanelView(store: store, preferences: {}, initialInput: "1h30"), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/input-light.png")
             snapshot(TimerPanelView(store: store, preferences: {}, initialInput: "coffee"), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/invalid-input-light.png")
-            snapshot(TimerPanelView(store: store, preferences: {}, initialInput: "coffee"), size: TimerLayout.panelSize(expanded: true), dark: true, path: directory + "/invalid-input-dark.png")
+            snapshot(TimerPanelView(store: store, preferences: {}, initialInput: "until 13pm"), size: TimerLayout.panelSize(expanded: true), dark: true, path: directory + "/invalid-input-dark.png")
             store.select(272)
             store.primary()
             snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/running-light.png")
