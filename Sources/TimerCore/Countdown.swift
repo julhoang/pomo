@@ -5,6 +5,8 @@ public struct Countdown: Codable, Equatable {
     public static let maximumDuration: TimeInterval = 7 * 24 * 60 * 60
     public private(set) var phase: Phase = .idle
     public private(set) var duration: TimeInterval = 25 * 60
+    private var adjustedDuration: TimeInterval?
+    public var totalDuration: TimeInterval { adjustedDuration ?? duration }
     public private(set) var remaining: TimeInterval = 25 * 60
     public private(set) var deadline: Date?
     // The alarm may start later if the Mac was asleep at the deadline.
@@ -17,6 +19,7 @@ public struct Countdown: Codable, Equatable {
         phase = .idle
         deadline = nil
         duration = min(Self.maximumDuration, max(1, seconds.rounded()))
+        adjustedDuration = nil
         remaining = duration
     }
 
@@ -36,6 +39,22 @@ public struct Countdown: Codable, Equatable {
         }
     }
 
+    public mutating func adjust(by seconds: TimeInterval, at now: Date = Date()) {
+        guard seconds.isFinite else { return }
+        tick(at: now)
+        guard phase == .running || phase == .paused else { return }
+        let next = min(Self.maximumDuration, max(0, remaining + seconds))
+        adjustedDuration = totalDuration + (next - remaining)
+        remaining = next
+        if next == 0 {
+            phase = .finished
+            finishedAt = now
+            deadline = nil
+        } else if phase == .running {
+            deadline = now.addingTimeInterval(next)
+        }
+    }
+
     public mutating func pause(at now: Date = Date()) {
         guard phase == .running else { return }
         tick(at: now)
@@ -44,6 +63,7 @@ public struct Countdown: Codable, Equatable {
 
     public mutating func restart(at now: Date = Date()) {
         finishedAt = nil
+        adjustedDuration = nil
         remaining = duration
         deadline = now.addingTimeInterval(duration)
         phase = .running
@@ -52,6 +72,7 @@ public struct Countdown: Codable, Equatable {
     public mutating func cancel() {
         phase = .idle
         finishedAt = nil
+        adjustedDuration = nil
         remaining = duration
         deadline = nil
     }

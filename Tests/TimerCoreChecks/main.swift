@@ -37,6 +37,38 @@ check("Finished time survives late ticks and relaunch") {
     restored.cancel()
     try expect(restored.finishedAt == nil)
 }
+check("Adjust live deadlines and restore paused adjustments without changing restart") {
+    var timer = Countdown()
+    timer.select(600)
+    timer.start(at: start)
+    timer.adjust(by: 300, at: start.addingTimeInterval(100))
+    try expect(timer.deadline == start.addingTimeInterval(900) && timer.remaining == 800)
+    timer.pause(at: start.addingTimeInterval(120))
+    timer.adjust(by: -300, at: start.addingTimeInterval(500))
+    try expect(timer.phase == .paused && timer.deadline == nil && timer.remaining == 480)
+    timer.adjust(by: 300)
+    let data = try JSONEncoder().encode(timer)
+    var saved = try JSONDecoder().decode(Countdown.self, from: data)
+    try expect(saved.remaining == 780 && saved.totalDuration == 900)
+    saved.restart(at: start)
+    try expect(saved.remaining == 600 && saved.totalDuration == 600)
+}
+check("Time adjustments honor expiry and the seven-day limit") {
+    var timer = Countdown()
+    timer.select(Countdown.maximumDuration)
+    timer.start(at: start)
+    timer.adjust(by: 300, at: start)
+    try expect(timer.remaining == Countdown.maximumDuration)
+    timer.cancel()
+    timer.select(60)
+    timer.start(at: start)
+    timer.adjust(by: 300, at: start.addingTimeInterval(61))
+    try expect(timer.phase == .finished && timer.finishedAt == start.addingTimeInterval(60))
+    timer.restart(at: start)
+    timer.pause(at: start)
+    timer.adjust(by: -300, at: start)
+    try expect(timer.phase == .finished && timer.remaining == 0 && timer.finishedAt == start)
+}
 check("Pause, resume, restart and cancel") {
     var timer = Countdown()
     timer.select(1500); timer.start(at: start)

@@ -177,6 +177,14 @@ final class TimerStore: ObservableObject {
         if previous == .running && phase == .finished { beginCompletion() }
         persist()
     }
+    func adjust(by seconds: Double) {
+        if phase == .finished && seconds > 0 { startDuration(seconds); return }
+        guard phase == .running || phase == .paused else { return }
+        countdown.adjust(by: seconds)
+        if phase == .finished { beginCompletion() }
+        persist()
+    }
+
     func cancel() { stopCompletion(); countdown.cancel(); persist() }
     func restart() { stopCompletion(); countdown.restart(); persist() }
 

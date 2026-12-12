@@ -8,6 +8,48 @@ final class TimerPanel: NSPanel {
     var primaryAction: (() -> Void)?
     var dismissAction: (() -> Void)?
 
+    weak var timerStore: TimerStore?
+
+    // SwiftUI menu shortcuts alone don't reach the panel's active field editor.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        guard flags == .command || flags == [.command, .shift],
+              let key = event.charactersIgnoringModifiers?.lowercased(), let store = timerStore else {
+            return super.performKeyEquivalent(with: event)
+        }
+        if key == "r", flags.contains(.shift), store.phase != .idle {
+            if !event.isARepeat { store.restart() }
+            return true
+        }
+        if store.phase != .idle && (key == "+" || key == "=" || event.characters == "+") {
+            if !event.isARepeat { store.adjust(by: 300) }
+            return true
+        }
+        guard flags == .command else { return super.performKeyEquivalent(with: event) }
+        if event.keyCode == 51, store.phase != .idle {
+            if !event.isARepeat { store.cancel() }
+            return true
+        }
+        if key == "-", store.phase == .running || store.phase == .paused {
+            if !event.isARepeat { store.adjust(by: -300) }
+            return true
+        }
+        if key == "f" {
+            if !event.isARepeat { store.floating.toggle() }
+            return true
+        }
+        if key == "r" {
+            if !event.isARepeat { store.startDuration(store.recentDuration) }
+            return true
+        }
+        if let slot = Int(key), slot > 0, slot <= store.presets.count,
+           let minutes = store.presets[slot - 1] {
+            if !event.isARepeat { store.preset(minutes) }
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+
     // Handle Escape before the field editor can consume it as a text command.
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, event.keyCode == 53,
@@ -55,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusButton: NSButton?
     private var panel: TimerPanel!
     private var floatingPanel: NSPanel!
+    private lazy var shortcut = GlobalShortcut(defaults: appDefaults)
     private var preferencesWindow: NSWindow?
     private var subscription: AnyCancellable?
     private var globalMonitor: Any?
@@ -92,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel = TimerPanel(contentRect: NSRect(origin: .zero, size: TimerLayout.panelSize),
                            styleMask: [.borderless], backing: .buffered, defer: false)
         configurePanel(panel)
+        panel.timerStore = store
         panel.dismissAction = { [weak self] in self?.hidePanel() }
         panel.primaryAction = { [weak self] in
             guard let self, self.store.phase != .idle else { return }
@@ -118,8 +162,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self?.refresh()
             }
         }
+        if !validationMode { shortcut.enable { [weak self] in self?.showPanel() } }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
             guard let self else { return event }
+            if event.type == .keyDown, self.shortcut.recording, self.preferencesWindow?.isKeyWindow == true {
+                self.shortcut.record(event)
+                return nil
+            }
             if event.type == .keyDown, event.modifierFlags.contains(.command) {
                 if event.charactersIgnoringModifiers == "," { self.showPreferences(); return nil }
                 if event.charactersIgnoringModifiers == "q" { NSApp.terminate(nil); return nil }
@@ -166,7 +215,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc func showPanel() {
         guard panel != nil else { return }
-        if panelPresented { updatePanelPosition(); return }
+        if panelPresented {
+            updatePanelPosition()
+            NSApp.activate(ignoringOtherApps: true)
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
         if panelPositionTimer == nil {
             globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
                 guard let self, !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
@@ -354,7 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             preferencesWindow = window
         }
         if preferencesWindow?.contentView == nil {
-            preferencesWindow?.contentView = NSHostingView(rootView: PreferencesView(store: store))
+            preferencesWindow?.contentView = NSHostingView(rootView: PreferencesView(store: store, shortcut: shortcut))
         }
         store.loginEnabled = ServiceLogin.isEnabled
         NSApp.activate(ignoringOtherApps: true)
@@ -666,6 +720,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         animatePanelResizeDuringValidation = true
         PanelResizeValidation.run(panel: panel)
         animatePanelResizeDuringValidation = false
+        func pressCommand(_ key: String, code: UInt16, shift: Bool = false) -> Bool {
+            panel.performKeyEquivalent(with: NSEvent.keyEvent(with: .keyDown, location: .zero,
+                modifierFlags: shift ? [.command, .shift] : .command, timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: panel.windowNumber, context: nil, characters: key,
+                charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)!)
+        }
+        precondition(panel.firstResponder is NSTextView)
+        precondition(pressCommand("1", code: 18))
+        precondition(store.phase == .running && store.countdown.duration == 300)
+        store.presets[1] = nil
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        precondition(!pressCommand("2", code: 19))
+        precondition(pressCommand("4", code: 21))
+        precondition(store.countdown.duration == 2700)
+        let recent = store.recentDuration
+        precondition(pressCommand("r", code: 15))
+        precondition(store.countdown.duration == recent)
+        precondition(pressCommand("=", code: 24))
+        precondition(store.countdown.remaining > recent + 299)
+        store.primary()
+        precondition(pressCommand("-", code: 27))
+        precondition(store.phase == .paused && abs(store.countdown.remaining - recent) < 1)
+        precondition(pressCommand("+", code: 24, shift: true))
+        precondition(store.phase == .paused && store.countdown.remaining > recent + 299)
+        precondition(pressCommand("R", code: 15, shift: true))
+        precondition(store.phase == .running && store.countdown.remaining == recent)
+        precondition(pressCommand("f", code: 3) && store.floating)
+        precondition(pressCommand("f", code: 3) && !store.floating)
+        precondition(pressCommand("\u{7f}", code: 51) && store.phase == .idle)
+        print("PASS panel shortcuts for presets, recent, time adjustments, restart, floating display and cancel")
+        store.presets[1] = 10
+        hidePanel(animated: false)
+        showPanel(); waitForPanel()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         func pressEscape() {
             precondition(panelPresented && panelPositionTimer == nil)
             panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],

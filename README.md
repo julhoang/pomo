@@ -48,7 +48,7 @@ Click the countdown to start, pause or resume. Paused digits dim, and the pill e
 
 Open **… → Settings** to customize:
 
-- Up to four timer presets (5, 10, 25 and 45 minutes by default). Clear a field or right-click it and choose **Clear preset** to hide that slot. The first three enabled presets appear as pills; any remaining preset is in the **…** menu.
+- Up to four timer presets (5, 10, 25 and 45 minutes by default). Clear a field or right-click it and choose **Clear preset** to hide that slot. The first three enabled presets appear as pills; all enabled presets and the recent duration appear in the **…** menu.
 - Alarm sound on/off and volume, with a short preview when you release the volume slider.
 - Optional **Silence after** sound limit (1–300 seconds, 5 seconds by default).
 - Optional **Dismiss after** delay for the finished timer (1–300 seconds, 10 seconds by default). This also silences the alarm.
@@ -62,13 +62,26 @@ Move the app to Applications before enabling launch at login. macOS may ask you 
 
 ## Keyboard shortcuts
 
+Open **Settings → Shortcuts** to see every shortcut. Click the global shortcut and press Control or Option with a letter or number to change it. You can include Shift or Command. Click × to disable it or Reset to restore the default.
+
+
 | Shortcut | Action |
 | --- | --- |
+| **⌃⌥T** | Open Pomo from any app while Pomo is running. |
+| **⌘1–⌘4** | Start the corresponding preset slot from Settings while the timer panel has focus. Empty slots are skipped without renumbering. |
+| **⌘R** | Start the recent duration while the timer panel has focus. |
+| **⇧⌘R** | Restart the timer at its original duration. |
+| **⌘⌫** | Cancel the timer. |
+| **⌘F** | Show or hide the floating display. |
+| **⌘+** or **⌘=** | Add five minutes, or start five minutes after the alarm sounds. |
+| **⌘−** | Subtract five minutes. The timer finishes if five minutes or less remain. |
 | **Space** | Start, pause, resume or dismiss the alarm while the timer panel has focus and you are not typing. |
 | **⌘ ,** | Open Settings. |
 | **⌘ Q** | Quit Pomo. |
 | **Return** | Start a typed duration. |
 | **Escape** | Close the timer panel and discard any draft. A running timer continues. |
+
+Time adjustments keep paused timers paused. Only the open-panel shortcut is global.
 
 ## Can’t find the timer?
 

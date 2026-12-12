@@ -229,13 +229,30 @@ struct TimerPanelView: View {
 
     private var moreMenu: some View {
         Menu {
-            ForEach(Array(store.enabledPresets.dropFirst(3).enumerated()), id: \.offset) { _, minutes in
-                Button("\(minutes) minute timer") { store.preset(minutes) }
+            ForEach(store.presets.indices, id: \.self) { index in
+                if let minutes = store.presets[index] {
+                    Button("\(minutes) minute timer") { store.preset(minutes) }
+                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+                }
             }
-            if store.enabledPresets.count > 3 { Divider() }
+            Button("Recent (\(Self.shortDuration(store.recentDuration)))") {
+                store.startDuration(store.recentDuration)
+            }
+            .keyboardShortcut("r")
+            Divider()
+            if !idle {
+                Button("Restart") { store.restart() }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Cancel Timer") { store.cancel() }.keyboardShortcut(.delete, modifiers: .command)
+                Button("Add 5 Minutes") { store.adjust(by: 300) }.keyboardShortcut("+")
+                if !finished {
+                    Button("Subtract 5 Minutes") { store.adjust(by: -300) }.keyboardShortcut("-")
+                }
+                Divider()
+            }
             Button("Settings", action: preferences).keyboardShortcut(",", modifiers: .command)
             Divider()
             Button(store.floating ? "Hide Floating Display" : "Show Floating Display") { store.floating.toggle() }
+                .keyboardShortcut("f")
             Divider()
             Button("About Pomo") { NSApp.orderFrontStandardAboutPanel(nil) }
             Button("Quit Pomo") { NSApp.terminate(nil) }.keyboardShortcut("q", modifiers: .command)
@@ -273,7 +290,7 @@ struct TimerPanelView: View {
         }
     }
     private var progress: Double {
-        min(1, max(0, 1 - store.countdown.remaining / max(1, store.countdown.duration)))
+        min(1, max(0, 1 - store.countdown.remaining / max(1, store.countdown.totalDuration)))
     }
     private func hint(_ parsed: Double?) -> String {
         if idle {
@@ -284,8 +301,8 @@ struct TimerPanelView: View {
             guard let end = store.countdown.finishedAt ?? store.completionStartedAt else { return "Finished" }
             return "Finished at " + clock(end)
         }
-        if store.phase == .paused { return Self.duration(store.countdown.duration) + " · paused" }
-        return Self.duration(store.countdown.duration) + " · ends " + clock(store.countdown.deadline ?? Date())
+        if store.phase == .paused { return Self.duration(store.countdown.totalDuration) + " · paused" }
+        return Self.duration(store.countdown.totalDuration) + " · ends " + clock(store.countdown.deadline ?? Date())
     }
     private func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
     static func duration(_ seconds: Double) -> String {
@@ -382,7 +399,7 @@ struct FloatingTimerView: View {
         .contextMenu {
             Button(toggleLabel) { store.primary() }
             Button("Restart") { store.restart() }
-            Button("Show Timer", action: showTimer)
+            Button("Show menu", action: showTimer)
             Button("Hide Floating Display") { store.floating = false }
         }
         .help("Click the time to pause or resume. Drag to move. Double-click to show the timer. Right-click for controls.")
@@ -432,6 +449,15 @@ private struct FloatingCompletionGlow: View {
 }
 
 struct PreferencesView: View {
+    @ObservedObject var shortcut: GlobalShortcut
+    @State private var showShortcuts = false
+
+    init(store: TimerStore, shortcut: GlobalShortcut = GlobalShortcut(), showShortcuts: Bool = false) {
+        self.store = store
+        self.shortcut = shortcut
+        _showShortcuts = State(initialValue: showShortcuts)
+    }
+
     @ObservedObject var store: TimerStore
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -443,85 +469,11 @@ struct PreferencesView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Pomo Settings").font(PopoverTypography.font(16, weight: .semibold))
                 .padding(.horizontal, 24).padding(.top, 38)
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        section("Timer presets", detail: "Minutes") {
-                            HStack(spacing: 8) {
-                                ForEach(store.presets.indices, id: \.self) { index in
-                                    PresetEditor(value: $store.presets[index], index: index)
-                                }
-                            }.padding(.vertical, 8)
-                            Text("Leave a field blank to hide a preset.")
-                                .font(PopoverTypography.font(10, weight: .regular)).foregroundColor(secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
-                        }
-                        section("When time is up") {
-                            Toggle("Play sound", isOn: $store.soundEnabled).frame(height: 32)
-                            separator
-                            sliderRow("Volume", value: $store.volume, label: "Alarm volume", onEditingEnded: { store.previewAlarmVolume() })
-                                .disabled(!store.soundEnabled).opacity(store.soundEnabled ? 1 : 0.4)
-                                .help("Release the volume slider to hear a short preview.")
-                            separator
-                            HStack(spacing: 10) {
-                                Text("Silence after")
-                                Spacer(minLength: 8)
-                                SettingsNumberControl(value: Binding(get: { store.soundDuration }, set: store.setSoundDuration),
-                                                      range: TimerStore.completionDelayRange, unit: "s", label: "Sound duration")
-                                    .disabled(!store.soundEnabled || !store.autoMute)
-                                Toggle("", isOn: $store.autoMute).labelsHidden().accessibilityLabel("Limit sound duration").frame(width: 28)
-                            }.frame(height: 32).disabled(!store.soundEnabled)
-                                .opacity(store.soundEnabled ? 1 : 0.4)
-                                .help("Mute the sound after this delay, keeping the finished timer visible.")
-                            separator
-                            HStack(spacing: 10) {
-                                Text("Dismiss after")
-                                Spacer(minLength: 8)
-                                SettingsNumberControl(value: Binding(get: { store.autoStopDelay }, set: store.setAutoStopDelay),
-                                                      range: TimerStore.completionDelayRange, unit: "s", label: "Auto-stop delay")
-                                    .disabled(!store.autoStop)
-                                Toggle("", isOn: $store.autoStop).labelsHidden().accessibilityLabel("Auto stop finished timer").frame(width: 28)
-                            }.frame(height: 32)
-                                .help("Dismiss the finished timer and silence its alarm after this delay.")
-                        }
-                        section("Floating display") {
-                            HStack {
-                                Text("Font size")
-                                Spacer()
-                                SettingsNumberControl(value: Binding(get: { store.floatingFontSize }, set: store.setFloatingFontSize),
-                                                      range: TimerStore.floatingFontSizeRange, unit: "pt", label: "Floating font size")
-                            }.frame(height: 32)
-                            separator
-                            sliderRow("Opacity", value: Binding(get: { store.floatingOpacity }, set: store.setFloatingOpacity),
-                                      range: TimerStore.floatingOpacityRange, label: "Floating display opacity")
-                        }
-                        section("Menu bar") {
-                            HStack {
-                                Text("Display")
-                                Spacer()
-                                menuBarPicker
-                            }.frame(height: 32)
-                            separator
-                            Toggle("Increase contrast", isOn: $store.contrast).frame(height: 32)
-                        }
-                        section("General") {
-                            Toggle("Launch at login", isOn: Binding(get: { store.loginEnabled }, set: { store.setLogin($0) }))
-                                .frame(height: 32)
-                            if let error = store.loginError {
-                                Text(error).font(PopoverTypography.font(11, weight: .regular))
-                                    .foregroundColor(secondary).fixedSize(horizontal: false, vertical: true)
-                                    .padding(.bottom, 8)
-                            }
-                        }
-                    }.padding(.horizontal, 20).padding(.bottom, 20).id("settings-bottom")
-                }
-                .onChange(of: store.loginError) { error in
-                    if error != nil { proxy.scrollTo("settings-bottom", anchor: .bottom) }
-                }
-                .onAppear {
-                    if store.loginError != nil { proxy.scrollTo("settings-bottom", anchor: .bottom) }
-                }
-            }
+            Picker("Settings", selection: $showShortcuts) {
+                Text("General").tag(false)
+                Text("Shortcuts").tag(true)
+            }.pickerStyle(.segmented).labelsHidden().padding(.horizontal, 20)
+            if showShortcuts { shortcutSettings } else { generalSettings }
         }
         .font(PopoverTypography.font(12, weight: .regular))
         .toggleStyle(SettingsToggleStyle())
@@ -548,6 +500,150 @@ struct PreferencesView: View {
         }
         .ignoresSafeArea()
         .onDisappear { store.stopVolumePreview() }
+    }
+
+    private var generalSettings: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    section("Timer presets", detail: "Minutes") {
+                        HStack(spacing: 8) {
+                            ForEach(store.presets.indices, id: \.self) { index in
+                                PresetEditor(value: $store.presets[index], index: index)
+                            }
+                        }.padding(.vertical, 8)
+                        Text("Leave a field blank to hide a preset.")
+                            .font(PopoverTypography.font(10, weight: .regular)).foregroundColor(secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 6)
+                    }
+                    section("When time is up") {
+                        Toggle("Play sound", isOn: $store.soundEnabled).frame(height: 32)
+                        separator
+                        sliderRow("Volume", value: $store.volume, label: "Alarm volume", onEditingEnded: { store.previewAlarmVolume() })
+                            .disabled(!store.soundEnabled).opacity(store.soundEnabled ? 1 : 0.4)
+                            .help("Release the volume slider to hear a short preview.")
+                        separator
+                        HStack(spacing: 10) {
+                            Text("Silence after")
+                            Spacer(minLength: 8)
+                            SettingsNumberControl(value: Binding(get: { store.soundDuration }, set: store.setSoundDuration),
+                                                  range: TimerStore.completionDelayRange, unit: "s", label: "Sound duration")
+                                .disabled(!store.soundEnabled || !store.autoMute)
+                            Toggle("", isOn: $store.autoMute).labelsHidden().accessibilityLabel("Limit sound duration").frame(width: 28)
+                        }.frame(height: 32).disabled(!store.soundEnabled)
+                            .opacity(store.soundEnabled ? 1 : 0.4)
+                            .help("Mute the sound after this delay, keeping the finished timer visible.")
+                        separator
+                        HStack(spacing: 10) {
+                            Text("Dismiss after")
+                            Spacer(minLength: 8)
+                            SettingsNumberControl(value: Binding(get: { store.autoStopDelay }, set: store.setAutoStopDelay),
+                                                  range: TimerStore.completionDelayRange, unit: "s", label: "Auto-stop delay")
+                                .disabled(!store.autoStop)
+                            Toggle("", isOn: $store.autoStop).labelsHidden().accessibilityLabel("Auto stop finished timer").frame(width: 28)
+                        }.frame(height: 32)
+                            .help("Dismiss the finished timer and silence its alarm after this delay.")
+                    }
+                    section("Floating display") {
+                        HStack {
+                            Text("Font size")
+                            Spacer()
+                            SettingsNumberControl(value: Binding(get: { store.floatingFontSize }, set: store.setFloatingFontSize),
+                                                  range: TimerStore.floatingFontSizeRange, unit: "pt", label: "Floating font size")
+                        }.frame(height: 32)
+                        separator
+                        sliderRow("Opacity", value: Binding(get: { store.floatingOpacity }, set: store.setFloatingOpacity),
+                                  range: TimerStore.floatingOpacityRange, label: "Floating display opacity")
+                    }
+                    section("Menu bar") {
+                        HStack {
+                            Text("Display")
+                            Spacer()
+                            menuBarPicker
+                        }.frame(height: 32)
+                        separator
+                        Toggle("Increase contrast", isOn: $store.contrast).frame(height: 32)
+                    }
+                    section("General") {
+                        Toggle("Launch at login", isOn: Binding(get: { store.loginEnabled }, set: { store.setLogin($0) }))
+                            .frame(height: 32)
+                        if let error = store.loginError {
+                            Text(error).font(PopoverTypography.font(11, weight: .regular))
+                                .foregroundColor(secondary).fixedSize(horizontal: false, vertical: true)
+                                .padding(.bottom, 8)
+                        }
+                    }
+                }.padding(.horizontal, 20).padding(.bottom, 20).id("settings-bottom")
+            }
+            .onChange(of: store.loginError) { error in
+                if error != nil { proxy.scrollTo("settings-bottom", anchor: .bottom) }
+            }
+            .onAppear {
+                if store.loginError != nil { proxy.scrollTo("settings-bottom", anchor: .bottom) }
+            }
+        }
+    }
+
+    private var shortcutSettings: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                section("Global shortcut", detail: "From any app") {
+                    HStack {
+                        Text("Open timer")
+                        Spacer()
+                        Button(shortcut.recording ? "Press keys…" : shortcut.binding?.label ?? "Set shortcut") {
+                            shortcut.recording.toggle()
+                        }
+                        .help("Click to record a new shortcut")
+                        if shortcut.binding != nil {
+                            Button { shortcut.set(nil) } label: { Image(systemName: "xmark.circle") }
+                                .buttonStyle(.plain).accessibilityLabel("Disable global shortcut")
+                        }
+                        Button("Reset") { shortcut.set(.standard) }
+                    }.frame(height: 34)
+                    Text(shortcut.error ?? (shortcut.recording
+                        ? "Press Control or Option with a letter or number. Esc cancels."
+                        : "Click the shortcut to change it. Reset restores ⌃⌥T."))
+                        .font(.caption).foregroundColor(shortcut.error == nil ? secondary : .red)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 6)
+                }
+                section("Timer panel", detail: "When open") {
+                    shortcutRow("Start typed duration", "Return")
+                    shortcutRow("Start, pause, resume or stop alarm", "Space")
+                    separator
+                    shortcutRow("Start preset by slot", "⌘1 – ⌘4")
+                    shortcutRow("Start recent duration", "⌘R")
+                    separator
+                    shortcutRow("Restart original timer", "⇧⌘R")
+                    shortcutRow("Cancel timer", "⌘⌫")
+                    shortcutRow("Add 5 minutes", "⌘+")
+                    shortcutRow("Subtract 5 minutes", "⌘−")
+                    separator
+                    shortcutRow("Toggle floating display", "⌘F")
+                    shortcutRow("Close panel", "Esc")
+                    shortcutRow("Open Settings", "⌘,")
+                    shortcutRow("Quit Pomo", "⌘Q")
+                }
+                Text("Space works outside text entry. Adjusting time keeps a paused timer paused. Subtracting the remaining time finishes the timer.")
+                    .font(.caption).foregroundColor(secondary).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }.padding(.horizontal, 20).padding(.bottom, 20)
+        }
+        .onDisappear { shortcut.recording = false }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
+            shortcut.recording = false
+        }
+    }
+
+    private func shortcutRow(_ title: String, _ keys: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(keys).font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(RoundedRectangle(cornerRadius: 5).fill(ink.opacity(0.06)))
+        }.frame(height: 27)
     }
 
     private func section<Content: View>(_ title: String, detail: String? = nil,

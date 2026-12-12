@@ -56,6 +56,7 @@ enum VisualValidation {
             store.soundEnabled = false
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-silent.png")
             store.autoMute = false; store.autoStop = false; store.setFloatingOpacity(1)
+            snapshot(PreferencesView(store: store, showShortcuts: true), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/shortcuts.png")
             let normalPresets = store.presets
             store.presets = [10080, 10080, 10080, 10080]
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-long-presets.png")
