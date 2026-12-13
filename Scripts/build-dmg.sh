@@ -8,9 +8,9 @@ if [[ ${1:-} == --preview ]]; then preview=yes; shift; fi
 [[ $# == 1 && $1 =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Usage: $0 [--preview] vX.Y.Z"
 version=${1#v}
 commit=$(git rev-parse --verify "refs/tags/$1^{commit}")
-name="Pomo-$version"
+name="Pomo"
 if [[ $preview == yes ]]; then
-    name="$name-local-preview"
+    name="Pomo-$version-local-preview"
 else
     : "${POMO_SIGN_IDENTITY:?Set POMO_SIGN_IDENTITY to your Developer ID Application certificate name}"
     : "${POMO_NOTARY_PROFILE:?Set POMO_NOTARY_PROFILE to your notarytool Keychain profile name}"

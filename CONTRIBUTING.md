@@ -26,7 +26,9 @@ For bugs, include the shortest steps that reproduce the problem. Report security
 
 ## Build a disk image
 
-Run `Scripts/build-dmg.sh --preview v1.0.0` on a Mac to test packaging. The script builds the local Git tag in a temporary directory and checks both Apple Silicon and Intel slices. Local edits are excluded. The ad hoc preview in `dist` is for local testing. For an unnotarized release, verify the tag against GitHub, test the mounted app, then copy the verified image to `Pomo-<version>-unnotarized.dmg`. Generate a fresh SHA-256 file using the new filename. Upload both files with the first-launch warning in the [user guide](USER_GUIDE.md#installation).
+Before publishing a release as Latest, attach both `Pomo.dmg` and `Pomo.dmg.sha256`. The website and installation guides rely on these exact filenames.
+
+Run `Scripts/build-dmg.sh --preview v1.0.1` on a Mac to test packaging. The script builds the local Git tag in a temporary directory and checks both Apple Silicon and Intel slices. Local edits are excluded. The ad hoc preview in `dist` is for local testing. For an unnotarized release, verify the tag against GitHub, test the mounted app, then copy the verified image to `Pomo.dmg`. Generate a fresh SHA-256 file using the new filename. Upload both files with the first-launch warning in the [user guide](USER_GUIDE.md#installation).
 
 ### Notarized release
 
@@ -38,8 +40,8 @@ Run `Scripts/build-dmg.sh --preview v1.0.0` on a Mac to test packaging. The scri
 ```sh
 export POMO_SIGN_IDENTITY='Developer ID Application: Example Name (TEAMID)'
 export POMO_NOTARY_PROFILE='Pomo'
-Scripts/build-dmg.sh v1.0.0
-(cd dist && shasum -a 256 -c Pomo-1.0.0.dmg.sha256)
+Scripts/build-dmg.sh v1.0.1
+(cd dist && shasum -a 256 -c Pomo.dmg.sha256)
 ```
 
 The release build sends the signed app and disk image to Apple for notarization. It staples both tickets and checks Gatekeeper before writing the final disk image. After a successful run, test the drag-to-Applications installation on a clean Mac. Attach only the verified release DMG and its matching checksum to the corresponding GitHub release.

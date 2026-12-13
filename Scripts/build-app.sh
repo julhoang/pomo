@@ -28,6 +28,7 @@ if [[ "$configuration" == "release" ]]; then
     strip -S -x "$app/Contents/MacOS/Pomo"
 fi
 cp -R Sources/Pomo/Fonts "$app/Contents/Resources/"
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 python3 Scripts/generate-assets.py "$app/Contents/Resources"
 codesign --force --sign - "$app"

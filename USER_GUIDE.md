@@ -69,7 +69,7 @@ On a Mac with multiple displays, check the other display’s menu bar. If the me
 
 If you used a development build with the identifier `app.pomo.mac`, finish your timer and quit that copy before upgrading. The public build uses `io.github.julhoang.pomo` and starts with fresh preferences. Reconfigure your presets, shortcuts, and launch at login after the upgrade.
 
-[**Download Pomo 1.0.0 for Mac**](https://github.com/julhoang/pomo/releases/download/v1.0.0/Pomo-1.0.0-unnotarized.dmg) · [SHA-256 checksum](https://github.com/julhoang/pomo/releases/download/v1.0.0/Pomo-1.0.0-unnotarized.dmg.sha256)
+[**Download Pomo for Mac**](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg) · [SHA-256 checksum](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg.sha256)
 
 Requires **macOS 13 or later** on Apple Silicon or Intel. Open the DMG, drag **Pomo** into **Applications**, then open it from Finder.
 
@@ -78,7 +78,7 @@ Requires **macOS 13 or later** on Apple Silicon or Intel. Open the DMG, drag **P
 To verify the download, save both files to Downloads and run the following in Terminal.
 
 ```sh
-cd ~/Downloads && shasum -a 256 -c Pomo-1.0.0-unnotarized.dmg.sha256
+cd ~/Downloads && shasum -a 256 -c Pomo.dmg.sha256
 ```
 
 Look for `OK`. If verification fails, discard the download.

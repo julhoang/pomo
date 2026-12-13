@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.1](https://github.com/julhoang/pomo/releases/tag/v1.0.1)
+
+- Updated the Mac app icon to match the website.
+- Made the website and installation guide link to the latest release.
+
 ## [1.0.0](https://github.com/julhoang/pomo/releases/tag/v1.0.0)
 
 First public source release for macOS 13 and later.

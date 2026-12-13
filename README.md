@@ -28,7 +28,7 @@ Pomo works entirely on your Mac. No accounts, analytics, or network requests.
 
 ## Install
 
-[**Download Pomo 1.0.0 for Mac**](https://github.com/julhoang/pomo/releases/download/v1.0.0/Pomo-1.0.0-unnotarized.dmg) · [SHA-256 checksum](https://github.com/julhoang/pomo/releases/download/v1.0.0/Pomo-1.0.0-unnotarized.dmg.sha256)
+[**Download Pomo for Mac**](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg) · [SHA-256 checksum](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg.sha256)
 
 Requires **macOS 13 or later** on Apple Silicon or Intel. Open the DMG, drag **Pomo** into **Applications**, then open it from Finder.
 
