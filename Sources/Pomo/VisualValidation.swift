@@ -43,6 +43,7 @@ enum VisualValidation {
                 snapshot(FloatingTimerView(store: store, showTimer: {}), size: TimerLayout.floatingSize(for: store.time, fontSize: pointSize), dark: false, path: directory + "/floating-long-\(Int(pointSize))pt.png")
             }
             store.setFloatingFontSize(TimerStore.defaultFloatingFontSize)
+            store.volume = 0.5
             store.contrast = true
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: true, path: directory + "/preferences-dark.png")
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-light.png")

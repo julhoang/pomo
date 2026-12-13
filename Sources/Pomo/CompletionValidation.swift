@@ -8,7 +8,17 @@ enum CompletionValidation {
         let defaults = ValidationDefaults.make(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set(true, forKey: "autoMute")
+        defaults.set("Unknown", forKey: "alarmSound")
         let timer = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        precondition(timer.alarmSound == .classic)
+        for sound in AlarmSound.allCases {
+            guard let clip = sound.load() else { preconditionFailure("Missing alarm audio for \(sound)") }
+            precondition(clip.duration > 0 && clip.duration < 2)
+            timer.alarmSound = sound
+            let reloaded = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+            precondition(reloaded.alarmSound == sound)
+        }
+        print("PASS alarm sounds: bundled audio, repeat duration, selection persistence and fallback")
         precondition(timer.soundEnabled && timer.autoMute && timer.soundDuration == 5)
         precondition(!timer.autoStop && timer.autoStopDelay == 10 && timer.floatingOpacity == 1)
         timer.preset(5)
@@ -96,7 +106,7 @@ enum ValidationDefaults {
         let defaults = UserDefaults(suiteName: suite)!
         defaults.setPersistentDomain([
             "presets": TimerStore.defaultPresets, "volume": 0.5,
-            "soundEnabled": true, "autoMute": false, "soundDuration": 5.0,
+            "soundEnabled": true, "alarmSound": AlarmSound.classic.rawValue, "autoMute": false, "soundDuration": 5.0,
             "autoStop": false, "autoStopDelay": 10.0, "floatingOpacity": 1.0,
             "floatingFontSize": TimerStore.defaultFloatingFontSize, "recentDuration": 1020.0,
             "expanded": true, "contrast": false, "floating": false, "showFloatingOnStart": false,

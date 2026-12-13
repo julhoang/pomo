@@ -27,7 +27,8 @@ Click the countdown to start, pause or resume. Paused digits dim, and the pill e
 Open **… → Settings** to customize Pomo.
 
 - Up to four timer presets (5, 10, 25 and 45 minutes by default). Clear a field or right-click it and choose **Clear preset** to hide that slot. The first three enabled presets appear as pills; all enabled presets and the recent duration appear in the **…** menu.
-- Alarm sound on/off and volume, with a short preview when you release the volume slider.
+- Under **When time is up**, turn on **Play sound** and choose Classic (default), Bloom, Drop, Wood, Crystal, Zen, Pulse, or Ripple. Pomo remembers your selection.
+- Click the play button beside **Alarm sound** or release the volume slider to preview the sound at the current volume.
 - Optional **Silence after** sound limit (1–300 seconds, 5 seconds by default).
 - Optional **Dismiss after** delay for the finished timer (1–300 seconds, 10 seconds by default). This also silences the alarm.
 - Compact clock icon or countdown text (such as `10:00`) in the menu bar.

@@ -3,6 +3,24 @@ import Combine
 import ServiceManagement
 import TimerCore
 
+enum AlarmSound: String, CaseIterable {
+    case classic = "Classic"
+    case bloom = "Bloom"
+    case drop = "Drop"
+    case wood = "Wood"
+    case crystal = "Crystal"
+    case zen = "Zen"
+    case pulse = "Pulse"
+    case ripple = "Ripple"
+
+    var resourceName: String { self == .classic ? "Alarm" : rawValue }
+
+    func load() -> NSSound? {
+        guard let url = Bundle.main.url(forResource: resourceName, withExtension: self == .classic ? "wav" : "m4a") else { return nil }
+        return NSSound(contentsOf: url, byReference: false)
+    }
+}
+
 final class TimerStore: ObservableObject {
     static let floatingFontSizeRange = 20.0...72.0
     static let defaultFloatingFontSize = 20.0
@@ -18,6 +36,16 @@ final class TimerStore: ObservableObject {
             previewSound?.volume = Float(volume)
             if volume <= 0 { stopVolumePreview() }
             updateCompletion()
+        }
+    }
+    @Published var alarmSound: AlarmSound {
+        didSet {
+            defaults.set(alarmSound.rawValue, forKey: "alarmSound")
+            stopVolumePreview()
+            if isAlarmPlaying {
+                stopSound()
+                updateCompletion()
+            }
         }
     }
     @Published var soundEnabled: Bool {
@@ -60,6 +88,7 @@ final class TimerStore: ObservableObject {
     init(defaults: UserDefaults = .standard, restore: Bool = true, soundPlaybackEnabled: Bool = true) {
         self.defaults = defaults
         self.soundPlaybackEnabled = soundPlaybackEnabled
+        alarmSound = defaults.string(forKey: "alarmSound").flatMap(AlarmSound.init(rawValue:)) ?? .classic
         soundEnabled = defaults.object(forKey: "soundEnabled") == nil ? true : defaults.bool(forKey: "soundEnabled")
         soundDuration = Self.bounded(defaults.object(forKey: "soundDuration") as? Double ?? 5, to: Self.completionDelayRange, fallback: 5).rounded()
         autoStop = defaults.bool(forKey: "autoStop")
@@ -291,7 +320,7 @@ final class TimerStore: ObservableObject {
         }
     }
 
-    @discardableResult func previewAlarmVolume() -> Bool {
+    @discardableResult func previewAlarm() -> Bool {
         guard soundPlaybackEnabled, soundEnabled, volume > 0, !isAlarmPlaying else { return false }
         stopVolumePreview()
         previewSound = makeAlarmSound()
@@ -302,10 +331,7 @@ final class TimerStore: ObservableObject {
     func stopVolumePreview() { previewSound?.stop(); previewSound = nil }
 
     private func makeAlarmSound() -> NSSound? {
-        if let url = Bundle.main.url(forResource: "Alarm", withExtension: "wav") {
-            return NSSound(contentsOf: url, byReference: false)
-        }
-        return NSSound(named: "Glass")?.copy() as? NSSound
+        alarmSound.load() ?? AlarmSound.classic.load() ?? (NSSound(named: "Glass")?.copy() as? NSSound)
     }
 
     private func startSound() {

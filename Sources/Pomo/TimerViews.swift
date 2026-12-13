@@ -525,7 +525,32 @@ struct PreferencesView: View {
                     section("When time is up") {
                         Toggle("Play sound", isOn: $store.soundEnabled).frame(height: 32)
                         separator
-                        sliderRow("Volume", value: $store.volume, label: "Alarm volume", onEditingEnded: { store.previewAlarmVolume() })
+                        HStack {
+                            Text("Alarm sound")
+                            Spacer()
+                            Picker("Alarm sound", selection: $store.alarmSound) {
+                                ForEach(AlarmSound.allCases, id: \.self) { sound in
+                                    Text(sound.rawValue).tag(sound)
+                                }
+                            }.labelsHidden().pickerStyle(.menu).frame(width: 112)
+                            Button { store.previewAlarm() } label: {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundColor(ink)
+                                    .offset(x: 0.5)
+                                    .frame(width: 26, height: 24)
+                                    .background(RoundedRectangle(cornerRadius: 7).fill(ink.opacity(0.06)))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(PomoTextButtonStyle())
+                            .opacity(store.volume <= 0 || store.isAlarmPlaying ? 0.35 : 1)
+                            .accessibilityLabel("Preview alarm sound")
+                            .help("Preview the selected sound at the current volume.")
+                            .disabled(store.volume <= 0 || store.isAlarmPlaying)
+                        }.frame(height: 32).disabled(!store.soundEnabled)
+                            .opacity(store.soundEnabled ? 1 : 0.4)
+                        separator
+                        sliderRow("Volume", value: $store.volume, label: "Alarm volume", onEditingEnded: { store.previewAlarm() })
                             .disabled(!store.soundEnabled).opacity(store.soundEnabled ? 1 : 0.4)
                             .help("Release the volume slider to hear a short preview.")
                         separator
