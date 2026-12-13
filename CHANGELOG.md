@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.0](https://github.com/julhoang/pomo/releases/tag/v1.1.0)
+
+- **Quitting Pomo now stops a running timer.** Paused timers stay paused when you reopen the app.
+- Choose from eight alarm sounds and preview them in Settings.
+- Show the floating timer by default on fresh installs. Choose whether it reappears when you start or restart a timer.
+- Restore the floating timer’s position and keep the dropdown aligned with the menu bar icon at launch.
+- Check GitHub daily for new releases. You can disable automatic checks or check manually in Settings. Updates are downloaded and installed manually.
+
 ## [1.0.1](https://github.com/julhoang/pomo/releases/tag/v1.0.1)
 
 - Updated the Mac app icon to match the website.
