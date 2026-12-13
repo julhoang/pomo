@@ -39,6 +39,12 @@ Open **… → Settings** to customize Pomo.
 
 Move the app to Applications before enabling launch at login. macOS may ask you to approve it in **System Settings → General → Login Items**.
 
+## Updates
+
+Pomo checks GitHub for new releases at launch and then once a day while open, skipping checks made within the last 24 hours. These requests include no timer data. In **Settings → General → Updates**, you can turn off automatic checks or choose **Check for Updates** anytime.
+
+When a newer version is available, open the idle timer and choose **Download**. Dismissing the notice hides it for that version only. The download remains available in Settings. Once your timer is done, quit Pomo, open the downloaded DMG, drag Pomo into Applications, choose Replace, and reopen Pomo.
+
 ## Keyboard shortcuts
 
 Open **Settings → Shortcuts** to see every shortcut. Click the global shortcut and press Control or Option with a letter or number to change it. You can include Shift or Command. Click × to disable it or Reset to restore the default.

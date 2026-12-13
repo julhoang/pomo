@@ -125,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             // A real status item can register Pomo under the tool running the checks.
             statusButton = NSButton(frame: .zero)
         } else {
+            UpdateChecker.shared.start()
             let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             status.autosaveName = "PomoStatusItem"
             status.isVisible = true

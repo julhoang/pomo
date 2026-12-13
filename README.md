@@ -24,7 +24,7 @@
 - **Keep time in sight.** Glance at the menu bar or drag a floating countdown anywhere on screen.
 - **Pick up where you left off.** Timers stay on schedule through sleep and relaunch. If time runs out while your Mac sleeps, Pomo alerts you on wake.
 
-Pomo works entirely on your Mac. No accounts, analytics, or network requests.
+Timers work offline. Pomo checks GitHub daily for updates unless you turn this off in Settings. No accounts or analytics.
 
 ## Install
 

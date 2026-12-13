@@ -14,6 +14,25 @@ func expect(_ condition: @autoclosure () -> Bool, _ message: String = "Unexpecte
 }
 let start = Date(timeIntervalSince1970: 1_000_000)
 
+check("Only newer stable Pomo releases offer the versioned DMG") {
+    func release(_ tag: String, draft: Bool = false, preview: Bool = false, file: String = "Pomo.dmg") throws -> URL? {
+        let json = #"{"tag_name":"\#(tag)","draft":\#(draft),"prerelease":\#(preview),"assets":[{"name":"\#(file)"}]}"#
+        return try JSONDecoder().decode(PomoRelease.self, from: Data(json.utf8)).download(after: "1.9.0")
+    }
+    let next = try release("v1.10.0")
+    try expect(next?.absoluteString == "https://github.com/julhoang/pomo/releases/download/v1.10.0/Pomo.dmg")
+    for result in try [release("1.9.0"), release("v1.8.9"), release("v2.0.0", draft: true),
+                       release("v2.0.0", preview: true)] {
+        try expect(result == nil)
+    }
+    for (tag, file) in [("v2.0.0", "other.dmg"), ("v2.0.0/other", "Pomo.dmg")] {
+        do {
+            _ = try release(tag, file: file)
+            throw CheckFailure(description: "Accepted invalid release")
+        } catch is URLError {}
+    }
+}
+
 check("Deadline accuracy without regular ticks") {
     var timer = Countdown()
     timer.select(300); timer.start(at: start)

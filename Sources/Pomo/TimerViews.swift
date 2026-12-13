@@ -40,6 +40,7 @@ private struct PopoverPalette {
 }
 
 struct TimerPanelView: View {
+    @ObservedObject private var updates = UpdateChecker.shared
     @ObservedObject var store: TimerStore
     var preferences: () -> Void
     var resize: (CGSize) -> Void = { _ in }
@@ -55,7 +56,14 @@ struct TimerPanelView: View {
     private var idle: Bool { store.phase == .idle }
     private var hasInput: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var expanded: Bool { !idle || (hasInput && !Countdown.isIncompleteEndTime(draft)) }
-    private var size: CGSize { TimerLayout.panelSize(expanded: expanded) }
+    private var showUpdate: Bool {
+        idle && !hasInput && updates.download != nil && updates.dismissed != updates.version
+    }
+    private var size: CGSize {
+        var result = TimerLayout.panelSize(expanded: expanded)
+        if showUpdate { result.height += 32 }
+        return result
+    }
     private var colors: PopoverPalette { PopoverPalette(dark: dark) }
     private var ink: Color { colors.ink }
     private var secondary: Color { colors.muted }
@@ -88,6 +96,16 @@ struct TimerPanelView: View {
                 .id(layerPhase)
                 .transition(.popoverSwap(y: idle ? -6 : 6, delay: 0.1, reduced: reduceMotion))
                 .padding(.top, 8)
+            if showUpdate, let url = updates.download {
+                HStack {
+                    Text("Pomo \(updates.version) available").lineLimit(1)
+                    Spacer()
+                    Link("Download", destination: url).foregroundColor(.accentColor)
+                    Button { updates.dismissed = updates.version } label: {
+                        Image(systemName: "xmark").frame(width: 22, height: 22)
+                    }.buttonStyle(.plain).accessibilityLabel("Dismiss this update")
+                }.font(PopoverTypography.font(12, weight: .medium)).frame(height: 32)
+            }
         }
         .padding(16)
         .animation(motion, value: expanded)
@@ -109,7 +127,7 @@ struct TimerPanelView: View {
             }
         }
         .onAppear { draft = initialInput; resize(size); inputFocused = idle }
-        .onChange(of: expanded) { _ in resize(size) }
+        .onChange(of: size) { resize($0) }
         .onChange(of: store.phase) { phase in
             if phase == .idle { draft = ""; inputFocused = true }
             else { inputFocused = false }
@@ -455,6 +473,7 @@ private struct FloatingCompletionGlow: View {
 }
 
 struct PreferencesView: View {
+    @ObservedObject private var updates = UpdateChecker.shared
     @ObservedObject var shortcut: GlobalShortcut
     @State private var showShortcuts = false
 
@@ -604,6 +623,21 @@ struct PreferencesView: View {
                             Text(error).font(PopoverTypography.font(11, weight: .regular))
                                 .foregroundColor(secondary).fixedSize(horizontal: false, vertical: true)
                                 .padding(.bottom, 8)
+                        }
+                    }
+                    section("Updates") {
+                        Toggle("Check GitHub daily for updates", isOn: $updates.automatic)
+                            .frame(height: 32)
+                        HStack {
+                            Button(updates.checking ? "Checking…" : "Check for Updates", action: updates.check)
+                                .disabled(updates.checking)
+                            Spacer()
+                            if let url = updates.download {
+                                Link("Download \(updates.version)", destination: url).foregroundColor(.accentColor)
+                            }
+                        }.padding(.vertical, 6)
+                        if !updates.checking && !updates.status.isEmpty {
+                            Text(updates.status).foregroundColor(secondary).padding(.bottom, 6)
                         }
                     }
                 }.padding(.horizontal, 20).padding(.bottom, 20).id("settings-bottom")
