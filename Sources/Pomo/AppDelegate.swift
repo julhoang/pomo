@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusTooltip = ""
     private var statusSignature = ""
     private var panelPresented = false
+    private var launchTrackingDeadline: Date?
     private let anchorNotifications = [NSWindow.didMoveNotification, NSWindow.didResizeNotification, NSWindow.didChangeScreenNotification]
     private var panelPositionTimer: Timer?
     private var panelPresentationDeadline: Date?
@@ -196,7 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NSApp.terminate(nil)
             return
         }
-        DispatchQueue.main.async { [weak self] in self?.showPanel() }
+        DispatchQueue.main.async { [weak self] in self?.showLaunchPanel() }
         store.handleRestoredCompletion()
     }
 
@@ -221,6 +222,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let button = statusButton { menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button) }
         } else if panelPresented { hidePanel() }
         else { showPanel() }
+    }
+
+    private func showLaunchPanel() {
+        guard !panelPresented, panelPositionTimer == nil else { return }
+        // A replacement status window can appear without notifying the old one.
+        launchTrackingDeadline = Date().addingTimeInterval(2)
+        showPanel()
     }
 
     @objc func showPanel() {
@@ -258,11 +266,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func updatePanelPosition() {
-        let origin = validationMode ? fallbackPanelOrigin : statusPanelOrigin
+        let origin = statusPanelOrigin ?? (validationMode ? fallbackPanelOrigin : nil)
         if panelPresented {
             if let origin {
-                panelPositionTimer?.invalidate()
-                panelPositionTimer = nil
+                if Date() >= (launchTrackingDeadline ?? .distantPast) {
+                    panelPositionTimer?.invalidate()
+                    panelPositionTimer = nil
+                }
                 if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
             }
             return
@@ -281,9 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var fallbackPanelOrigin: NSPoint {
         let pointerScreen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         let fallback = pointerScreen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        let size = panel.frame.size
-        let inset: CGFloat = 8
-        return NSPoint(x: fallback.maxX - size.width - inset, y: fallback.maxY - size.height - inset)
+        return TimerLayout.fallbackOrigin(visible: fallback, size: panel.frame.size)
     }
 
     @objc private func anchorMoved(_ notification: Notification) {
@@ -300,8 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         for name in anchorNotifications {
             NotificationCenter.default.addObserver(self, selector: #selector(anchorMoved(_:)), name: name, object: nil)
         }
-        // Only retry if the status item wasn't ready before the placement deadline.
-        if awaitingAnchor {
+        if awaitingAnchor || launchTrackingDeadline != nil {
             let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updatePanelPosition() }
             timer.tolerance = 0.1
             panelPositionTimer = timer
@@ -316,6 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func hidePanel(animated: Bool = true) {
+        launchTrackingDeadline = nil
         panelPositionTimer?.invalidate()
         panelPositionTimer = nil
         if let globalMonitor {
@@ -529,10 +537,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func restoreFloatingPosition() {
-        if let position = appDefaults.string(forKey: "floatingOrigin") {
+        if let offset = appDefaults.string(forKey: "floatingTopRightOffset"),
+           let screen = NSScreen.screens.first(where: {
+               ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber) ==
+                   (appDefaults.object(forKey: "floatingScreen") as? NSNumber)
+           }) ?? NSScreen.main {
+            let gap = NSPointFromString(offset)
+            let visible = screen.visibleFrame
+            floatingPanel.setFrameOrigin(NSPoint(x: visible.maxX - gap.x - floatingPanel.frame.width,
+                                                 y: visible.maxY - gap.y - floatingPanel.frame.height))
+        } else if let position = appDefaults.string(forKey: "floatingOrigin") {
             floatingPanel.setFrameOrigin(NSPointFromString(position))
         } else if let screen = NSScreen.main {
-            floatingPanel.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - 250, y: screen.visibleFrame.maxY - 160))
+            floatingPanel.setFrameOrigin(NSPoint(x: screen.visibleFrame.maxX - floatingPanel.frame.width - 8,
+                                                 y: screen.visibleFrame.maxY - floatingPanel.frame.height - 8))
         }
         constrainFloating()
     }
@@ -565,7 +583,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func saveFloatingPosition() {
         positionSave?.invalidate()
         positionSave = nil
-        appDefaults.set(NSStringFromPoint(floatingPanel.frame.origin), forKey: "floatingOrigin")
+        guard let screen = floatingPanel.screen ?? NSScreen.main else { return }
+        let frame = floatingPanel.frame
+        let gap = NSPoint(x: screen.visibleFrame.maxX - frame.maxX,
+                          y: screen.visibleFrame.maxY - frame.maxY)
+        appDefaults.set(screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")], forKey: "floatingScreen")
+        appDefaults.set(NSStringFromPoint(gap), forKey: "floatingTopRightOffset")
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -577,7 +600,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         guard normalLaunch else { return }
         panelPositionTimer?.invalidate()
-        if positionSave != nil { saveFloatingPosition() }
+        saveFloatingPosition()
         store.persist()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
@@ -712,11 +735,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         store.setFloatingFontSize(72); refresh()
         precondition(bounds.contains(floatingPanel.frame))
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        precondition(positionSave == nil && appDefaults.string(forKey: "floatingOrigin") == NSStringFromPoint(floatingPanel.frame.origin))
+        precondition(positionSave == nil)
+        let savedFrame = floatingPanel.frame
+        store.setFloatingFontSize(20); refresh()
+        floatingPanel.setFrameOrigin(NSPoint(x: bounds.midX, y: bounds.midY))
+        restoreFloatingPosition()
+        precondition(floatingPanel.frame.maxX == savedFrame.maxX && floatingPanel.frame.maxY == savedFrame.maxY)
+        // Quit immediately after a drag, then reopen with a larger display.
+        floatingPanel.setFrameOrigin(NSPoint(x: bounds.maxX - floatingPanel.frame.width - 8,
+                                             y: bounds.maxY - floatingPanel.frame.height - 8))
+        saveFloatingPosition()
+        store.setFloatingFontSize(72); refresh()
+        floatingPanel.setFrameOrigin(bounds.origin)
+        restoreFloatingPosition()
+        precondition(floatingPanel.frame.maxX == bounds.maxX - 8 && floatingPanel.frame.maxY == bounds.maxY - 8)
         store.setFloatingFontSize(TimerStore.defaultFloatingFontSize); refresh()
         floatingPanel.setFrame(previousFrame, display: true)
         store.floating = false; refresh()
         precondition(!floatingPanel.isVisible && floatingPanel.contentView == nil)
+        // Simulate Control Center replacing its proxy after the first stable frame.
+        let display = NSScreen.main!
+        func statusWindow(at x: CGFloat) -> NSWindow {
+            let rect = NSRect(x: x, y: display.frame.maxY - 22, width: 50, height: 22)
+            return NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
+        }
+        let first = statusWindow(at: display.visibleFrame.minX + 60)
+        let replacement = statusWindow(at: display.visibleFrame.minX + 160)
+        first.contentView = statusButton
+        showLaunchPanel()
+        waitForPanel()
+        precondition(panelPresented && panel.frame.minX == first.frame.minX)
+        first.contentView = nil
+        replacement.contentView = statusButton
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+        precondition(panel.frame.minX == replacement.frame.minX && panel.frame.origin == statusPanelOrigin)
+        hidePanel(animated: false)
+        replacement.contentView = nil
+        precondition(panelPositionTimer == nil)
+        print("PASS launch dropdown follows the menu bar icon across status window replacement")
         showPanel()
         precondition(!panelPresented)
         hidePanel(animated: false)

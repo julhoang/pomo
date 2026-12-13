@@ -12,6 +12,10 @@ enum TimerLayout {
         CGSize(width: preferencesWidth, height: 640)
     }
 
+    static func fallbackOrigin(visible: CGRect, size: CGSize) -> CGPoint {
+        CGPoint(x: visible.maxX - size.width - 8, y: visible.maxY - size.height - 8)
+    }
+
     /// Ignore the placeholder frames AppKit supplies before Control Center
     /// has placed a status item, including nonzero frames off the screen.
     static func panelOrigin(anchor: CGRect, screen: CGRect, visible: CGRect, size: CGSize = panelSize) -> CGPoint? {
