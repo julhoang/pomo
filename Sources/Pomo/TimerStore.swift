@@ -37,6 +37,9 @@ final class TimerStore: ObservableObject {
     @Published var expanded: Bool { didSet { defaults.set(expanded, forKey: "expanded") } }
     @Published var contrast: Bool { didSet { defaults.set(contrast, forKey: "contrast") } }
     @Published var floating: Bool { didSet { defaults.set(floating, forKey: "floating") } }
+    @Published var showFloatingOnStart: Bool {
+        didSet { defaults.set(showFloatingOnStart, forKey: "showFloatingOnStart") }
+    }
     @Published private(set) var floatingFontSize: Double
     // Updated only alongside a published countdown replacement.
     private(set) var recentDuration: Double
@@ -78,7 +81,8 @@ final class TimerStore: ObservableObject {
         autoMute = defaults.bool(forKey: "autoMute")
         expanded = defaults.object(forKey: "expanded") == nil ? true : defaults.bool(forKey: "expanded")
         contrast = defaults.bool(forKey: "contrast")
-        floating = defaults.bool(forKey: "floating")
+        floating = defaults.object(forKey: "floating") as? Bool ?? true
+        showFloatingOnStart = defaults.object(forKey: "showFloatingOnStart") as? Bool ?? true
         if restore, let data = defaults.data(forKey: "countdown"),
            let saved = try? JSONDecoder().decode(Countdown.self, from: data) {
             countdown = saved
@@ -165,12 +169,19 @@ final class TimerStore: ObservableObject {
         next.select(seconds)
         next.start()
         countdown = next
+        showFloatingIfEnabled()
         persist()
+    }
+    private func showFloatingIfEnabled() {
+        if showFloatingOnStart && !floating { floating = true }
     }
     func primary() {
         let previous = phase
         switch phase {
-        case .idle, .paused: countdown.start()
+        case .idle:
+            countdown.start()
+            showFloatingIfEnabled()
+        case .paused: countdown.start()
         case .running: countdown.pause()
         case .finished: cancel(); return
         }
@@ -186,7 +197,12 @@ final class TimerStore: ObservableObject {
     }
 
     func cancel() { stopCompletion(); countdown.cancel(); persist() }
-    func restart() { stopCompletion(); countdown.restart(); persist() }
+    func restart() {
+        stopCompletion()
+        countdown.restart()
+        showFloatingIfEnabled()
+        persist()
+    }
 
     func tick(at now: Date = Date()) {
         if phase == .finished { updateCompletion(); return }

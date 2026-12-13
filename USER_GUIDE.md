@@ -16,7 +16,9 @@ When time is up, the alarm optionally sounds and the floating display shows **St
 
 ## Floating display
 
-Open the **…** menu and choose **Show Floating Display** to keep the countdown visible while you work.
+The floating display is visible by default on a fresh install. If you hide it with **⌘F** or the **…** menu, it reappears when you start or restart a timer. Resuming a paused timer leaves it hidden.
+
+For manual control, turn off **Show when a timer starts** under **Floating display** in Settings. This leaves the current display visible or hidden until you toggle it yourself.
 
 Click the countdown to start, pause or resume. Paused digits dim, and the pill expands to show **Stop** when time is up. Drag it to move it, double-click it to open the main timer, or right-click it for timer controls.
 

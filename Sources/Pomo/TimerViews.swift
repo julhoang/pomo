@@ -551,6 +551,8 @@ struct PreferencesView: View {
                             .help("Dismiss the finished timer and silence its alarm after this delay.")
                     }
                     section("Floating display") {
+                        Toggle("Show when a timer starts", isOn: $store.showFloatingOnStart).frame(height: 32)
+                        separator
                         HStack {
                             Text("Font size")
                             Spacer()

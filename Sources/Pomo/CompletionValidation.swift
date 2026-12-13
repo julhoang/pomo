@@ -11,6 +11,29 @@ enum CompletionValidation {
         let timer = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
         precondition(timer.soundEnabled && timer.autoMute && timer.soundDuration == 5)
         precondition(!timer.autoStop && timer.autoStopDelay == 10 && timer.floatingOpacity == 1)
+        timer.preset(5)
+        precondition(!timer.floating)
+        timer.showFloatingOnStart = true
+        timer.startDuration(90)
+        precondition(timer.floating)
+        timer.floating = false
+        timer.primary()
+        timer.primary()
+        precondition(!timer.floating)
+        timer.restart()
+        precondition(timer.floating)
+        timer.cancel()
+        timer.floating = false
+        timer.primary()
+        precondition(timer.floating)
+        timer.cancel()
+        timer.showFloatingOnStart = false
+        let manual = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        precondition(manual.floating && !manual.showFloatingOnStart)
+        manual.floating = false
+        manual.restart()
+        precondition(!manual.floating)
+        manual.cancel()
         timer.setSoundDuration(0); precondition(timer.soundDuration == 1)
         timer.setAutoStopDelay(999); precondition(timer.autoStopDelay == 300)
         timer.setFloatingOpacity(0); precondition(timer.floatingOpacity == 0.25)
@@ -76,7 +99,7 @@ enum ValidationDefaults {
             "soundEnabled": true, "autoMute": false, "soundDuration": 5.0,
             "autoStop": false, "autoStopDelay": 10.0, "floatingOpacity": 1.0,
             "floatingFontSize": TimerStore.defaultFloatingFontSize, "recentDuration": 1020.0,
-            "expanded": true, "contrast": false, "floating": false,
+            "expanded": true, "contrast": false, "floating": false, "showFloatingOnStart": false,
             "countdown": try! JSONEncoder().encode(Countdown())
         ], forName: suite)
         return defaults
