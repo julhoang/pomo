@@ -22,7 +22,7 @@
 - **Type a duration or a deadline.** Enter `25m`, `1h30`, or `until 3pm` and preview when the timer will end.
 - **Repeat your routine.** Save up to four presets or start your last timer again with ⌘R.
 - **Keep time in sight.** Glance at the menu bar or drag a floating countdown anywhere on screen.
-- **Pick up where you left off.** Timers stay on schedule through sleep and relaunch. If time runs out while your Mac sleeps, Pomo alerts you on wake.
+- **Pick up where you left off.** Timers stay on schedule through sleep. Quitting Pomo stops a running timer. If time runs out while your Mac sleeps, Pomo alerts you on wake.
 
 Timers work offline. Pomo checks GitHub daily for updates unless you turn this off in Settings. No accounts or analytics.
 

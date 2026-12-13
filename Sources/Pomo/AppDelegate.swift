@@ -602,7 +602,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard normalLaunch else { return }
         panelPositionTimer?.invalidate()
         saveFloatingPosition()
-        store.persist()
+        store.prepareForQuit()
         if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
         if benchmarking { appDefaults.removePersistentDomain(forName: benchmarkSuite) }
@@ -657,7 +657,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         reloaded.volume = 0
         reloaded.preset(reloaded.presets[3])
         precondition(reloaded.phase == .running && reloaded.time == "1:00:00")
-        reloaded.cancel()
+        reloaded.prepareForQuit()
+        let relaunched = TimerStore(defaults: presetDefaults)
+        precondition(relaunched.phase == .idle, "Quitting must clear the running deadline")
+        precondition(relaunched.presets == reloaded.presets)
         reloaded.presets = [nil, 12, nil, 60]
         let optionalPresets = TimerStore(defaults: presetDefaults, restore: false)
         precondition(optionalPresets.presets == [nil, 12, nil, 60])

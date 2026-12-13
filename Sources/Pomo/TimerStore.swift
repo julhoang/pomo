@@ -244,6 +244,11 @@ final class TimerStore: ObservableObject {
         if lastSavedPhase != phase { persist() }
     }
 
+    func prepareForQuit() {
+        if phase == .running { cancel() }
+        else { persist() }
+    }
+
     func persist() {
         if let data = try? JSONEncoder().encode(countdown) { defaults.set(data, forKey: "countdown") }
         lastSavedPhase = phase

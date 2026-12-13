@@ -62,7 +62,7 @@ Open **Settings → Shortcuts** to see every shortcut. Click the global shortcut
 | **⌘−** | Subtract five minutes. The timer finishes if five minutes or less remain. |
 | **Space** | Start, pause, resume or dismiss the alarm while the timer panel has focus and you are not typing. |
 | **⌘ ,** | Open Settings. |
-| **⌘ Q** | Quit Pomo. |
+| **⌘ Q** | Quit Pomo and stop the running timer. |
 | **Return** | Start a typed duration. |
 | **Escape** | Close the timer panel and discard any draft. A running timer continues. |
 
