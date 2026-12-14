@@ -80,7 +80,8 @@ struct TimerPanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             let now = Date()
-            let parsed = idle ? Countdown.parse(draft, now: now) : nil
+            let input = idle ? Countdown.parseInput(draft, now: now) : .invalidDuration
+            let parsed = input.seconds
             inputBox(parsed)
             if expanded {
                 Group {
@@ -88,10 +89,10 @@ struct TimerPanelView: View {
                         // The preview can cross a minute boundary while the draft stays unchanged.
                         TimelineView(.periodic(from: now, by: 1)) { _ in
                             let instant = Date()
-                            Text(hint(Countdown.parse(draft, now: instant), now: instant))
+                            Text(hint(Countdown.parseInput(draft, now: instant), now: instant))
                         }
                     } else {
-                        Text(hint(parsed, now: now))
+                        Text(hint(input, now: now))
                     }
                 }
                     .font(PopoverTypography.font(11, weight: .medium))
@@ -340,15 +341,16 @@ struct TimerPanelView: View {
     private var progress: Double {
         1 - store.countdown.remainingFraction
     }
-    private func hint(_ parsed: Double?, now: Date) -> String {
+    private func hint(_ input: Countdown.ParsedInput, now: Date) -> String {
         if idle {
-            guard let seconds = parsed else {
-                let input = draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                return input.hasPrefix("unt")
-                    ? "Cannot parse time - Try until 3pm or until 15:30"
-                    : "Cannot parse time - Try 25s, 10m or 1h30"
+            switch input {
+            case .tooShort: return "Enter a duration of at least 1 second"
+            case .tooLong: return "Enter a duration of 7 days or less"
+            case .invalidDeadline: return "Cannot parse time - Try until 3pm or until 15:30"
+            case .invalidDuration: return "Cannot parse time - Try 25s, 10m or 1h30"
+            case .valid(let seconds):
+                return Self.duration(ceil(seconds)) + " · ends " + clock(now.addingTimeInterval(seconds))
             }
-            return Self.duration(ceil(seconds)) + " · ends " + clock(now.addingTimeInterval(seconds))
         }
         if store.phase == .finished {
             guard let end = store.countdown.finishedAt ?? store.completionStartedAt else { return "Finished" }

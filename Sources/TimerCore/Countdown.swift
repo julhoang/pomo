@@ -123,10 +123,26 @@ public struct Countdown: Codable, Equatable {
             partialEndTime.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
     }
 
+    public enum ParsedInput: Equatable {
+        case valid(TimeInterval)
+        case tooShort, tooLong, invalidDuration, invalidDeadline
+
+        public var seconds: TimeInterval? {
+            guard case let .valid(seconds) = self else { return nil }
+            return seconds
+        }
+    }
+
     /// Plain numbers are minutes; accepts units, colon times, and local end times.
     public static func parse(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> TimeInterval? {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !value.isEmpty else { return nil }
+        parseInput(text, now: now, calendar: calendar).seconds
+    }
+
+    public static func parseInput(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> ParsedInput {
+        let input = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !input.isEmpty else { return .invalidDuration }
+        let negative = input.hasPrefix("-")
+        let value = negative ? String(input.dropFirst()) : input
         func captures(_ regex: NSRegularExpression) -> [String]? {
             guard let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) else { return nil }
             return (1..<match.numberOfRanges).map { index in
@@ -146,29 +162,31 @@ public struct Countdown: Codable, Equatable {
                   let minutes = Double(parts[1].isEmpty ? "0" : parts[1]),
                   let remainder = Double(parts[2]) {
             seconds = hours * 3600 + minutes * 60 + remainder
-        } else if let parts = captures(endTime) {
+        } else if input.hasPrefix("unt") {
+            guard let parts = captures(endTime) else { return .invalidDeadline }
             guard let hour = Int(parts[0]),
-                  let minute = Int(parts[1].isEmpty ? "0" : parts[1]), minute < 60 else { return nil }
+                  let minute = Int(parts[1].isEmpty ? "0" : parts[1]), minute < 60 else { return .invalidDeadline }
             let hour24: Int
             if parts[2].isEmpty {
-                guard !parts[1].isEmpty, (0...23).contains(hour) else { return nil }
+                guard !parts[1].isEmpty, (0...23).contains(hour) else { return .invalidDeadline }
                 hour24 = hour
             } else {
-                guard (1...12).contains(hour) else { return nil }
+                guard (1...12).contains(hour) else { return .invalidDeadline }
                 hour24 = hour % 12 + (parts[2] == "pm" ? 12 : 0)
             }
-            guard let end = calendar.nextDate(after: now, matching: DateComponents(hour: hour24, minute: minute, second: 0), matchingPolicy: .nextTime) else { return nil }
+            guard let end = calendar.nextDate(after: now, matching: DateComponents(hour: hour24, minute: minute, second: 0), matchingPolicy: .nextTime) else { return .invalidDeadline }
             let interval = end.timeIntervalSince(now)
-            return interval > 0 && interval <= maximumDuration ? interval : nil
+            return interval > 0 && interval <= maximumDuration ? .valid(interval) : .invalidDeadline
         } else {
             let parts = value.split(separator: ":", omittingEmptySubsequences: false)
             guard (2...3).contains(parts.count),
-                  parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return nil }
+                  parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return .invalidDuration }
             let values = parts.compactMap { Double($0) }
-            guard values.count == parts.count, values.dropFirst().allSatisfy({ $0 < 60 }) else { return nil }
+            guard values.count == parts.count, values.dropFirst().allSatisfy({ $0 < 60 }) else { return .invalidDuration }
             seconds = values.reduce(0) { $0 * 60 + $1 }
         }
-        guard seconds.isFinite, seconds >= 1, seconds <= maximumDuration else { return nil }
-        return seconds.rounded()
+        guard !negative, seconds >= 1 else { return .tooShort }
+        guard seconds <= maximumDuration else { return .tooLong }
+        return .valid(seconds.rounded())
     }
 }

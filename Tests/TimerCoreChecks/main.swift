@@ -254,6 +254,18 @@ check("Local deadlines retain the exact minute at fractional start times") {
         try expect(timer.phase == .finished && timer.finishedAt == target)
     }
 }
+check("Duration hints distinguish range errors from invalid formats") {
+    for input in ["0", "0.9s", "-5m", "00:00", "0h0m0s"] {
+        try expect(Countdown.parseInput(input) == .tooShort, input)
+    }
+    for input in ["10081", "169h", "168h1s", "168:00:01", "604800.1s"] {
+        try expect(Countdown.parseInput(input) == .tooLong, input)
+    }
+    try expect(Countdown.parseInput("1s") == .valid(1))
+    try expect(Countdown.parseInput("168h") == .valid(Countdown.maximumDuration))
+    try expect(Countdown.parseInput("1:60") == .invalidDuration)
+    try expect(Countdown.parseInput("until 25:00") == .invalidDeadline)
+}
 check("Typed durations respect the minimum before rounding") {
     try expect(Countdown.parse("0.9s") == nil)
     try expect(Countdown.parse("0.01") == nil)
