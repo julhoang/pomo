@@ -2,6 +2,7 @@
 
 ## [1.1.2](https://github.com/julhoang/pomo/releases/tag/v1.1.2)
 
+- Right-click the floating display and choose **Start Timer** to start a preset or your recent custom duration.
 - Preview durations in consistent units. Both `1h30` and `90m` show `1 hr 30 min`. If a duration falls outside the 1-second to 7-day range, the hint explains which limit applies.
 - See update status in Settings and choose **Check Now** or **Update Now** to check for or download a release.
 - Timers set with `until` now end at the exact minute. The progress bar stays in sync when you add or subtract time.

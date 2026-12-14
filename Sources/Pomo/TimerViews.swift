@@ -413,7 +413,7 @@ struct FloatingTimerView: View {
     private var motion: Animation? {
         reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: PomoMotion.floatingResizeDuration)
     }
-    private var toggleLabel: String {
+    var toggleLabel: String {
         switch store.phase {
         case .idle: return "Start timer"
         case .running: return "Pause timer"
@@ -452,12 +452,6 @@ struct FloatingTimerView: View {
         .animation(motion, value: finished)
         .animation(motion, value: store.floatingFontSize)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: store.phase)
-        .contextMenu {
-            Button(toggleLabel) { store.primary() }
-            Button("Restart") { store.restart() }
-            Button("Show menu", action: showTimer)
-            Button("Hide Floating Display") { store.floating = false }
-        }
         .help((finished ? "Click Stop to dismiss." : "Click the time to " + toggleLabel.lowercased() + ".")
               + " Drag to move. Double-click to show the timer. Right-click for controls.")
     }

@@ -152,7 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.level = .popUpMenu
         panel.contentView = nil
 
-        floatingPanel = NSPanel(contentRect: NSRect(origin: .zero, size: TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished)),
+        floatingPanel = FloatingTimerPanel(contentRect: NSRect(origin: .zero, size: TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished)),
                                 styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         configurePanel(floatingPanel)
         floatingPanel.level = .floating
@@ -676,8 +676,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         precondition(emptyPresets.presets.count == 4 && emptyPresets.enabledPresets.isEmpty)
         emptyPresets.presets = [nil, nil, nil, 45]
         precondition(emptyPresets.enabledPresets == [45])
-        emptyPresets.volume = 0; emptyPresets.preset(emptyPresets.enabledPresets[0])
+        emptyPresets.volume = 0
+        emptyPresets.startDuration(90)
+        emptyPresets.preset(emptyPresets.enabledPresets[0])
         precondition(emptyPresets.time == "45:00" && emptyPresets.phase == .running)
+        precondition(emptyPresets.recentDuration == 90)
+        emptyPresets.primary()
+        precondition(emptyPresets.phase == .paused)
+        emptyPresets.startDuration(emptyPresets.recentDuration)
+        precondition(emptyPresets.time == "01:30" && emptyPresets.phase == .running)
         emptyPresets.cancel()
         precondition(store.presets == TimerStore.defaultPresets.map(Optional.some))
         precondition(item == nil && statusButton?.window == nil && statusButton?.image?.isTemplate == true)
@@ -733,6 +740,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         precondition(store.phase == .idle)
         store.floating = true; refresh()
         precondition(floatingPanel.isVisible && floatingPanel.contentView != nil)
+        guard let floating = floatingPanel as? FloatingTimerPanel,
+              let menu = floating.makeMenu(),
+              let choices = menu.item(withTitle: "Start Timer")?.submenu else {
+            preconditionFailure("Missing floating timer menu")
+        }
+        precondition(choices.items.prefix(4).map(\.title) == store.enabledPresets.map { "\($0) min" })
+        let menuRecent = store.recentDuration
+        choices.performActionForItem(at: 0)
+        precondition(store.phase == .running && store.countdown.duration == 300)
+        let runningMenu = floating.makeMenu()!
+        let runningChoices = runningMenu.item(withTitle: "Start Timer")!.submenu!
+        let firstPreset = runningChoices.items[0]
+        store.tick(at: Date().addingTimeInterval(2))
+        refresh()
+        precondition(store.countdown.remaining < 299)
+        precondition(runningMenu.item(withTitle: "Start Timer")?.submenu?.items.first === firstPreset)
+        runningChoices.performActionForItem(at: runningChoices.numberOfItems - 1)
+        precondition(store.countdown.duration == menuRecent)
+        store.cancel()
+        print("PASS floating menu keeps preset items across countdown updates and starts recent")
         let initialSize = floatingPanel.frame.size
         let right = floatingPanel.frame.maxX
         for pointSize in [20.0, 72, TimerStore.defaultFloatingFontSize] {

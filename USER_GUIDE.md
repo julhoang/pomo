@@ -22,6 +22,8 @@ For manual control, turn off **Show when a timer starts** under **Floating displ
 
 Click the countdown to start, pause or resume. Paused digits dim, and the pill expands to show **Stop** when time is up. Drag it to move it, double-click it to open the main timer, or right-click it for timer controls.
 
+Right-click the floating display and choose **Start Timer** to see your enabled presets and recent custom duration. Selecting one starts it immediately and replaces any running or paused timer.
+
 ## Settings
 
 Open **… → Settings** to customize Pomo.
