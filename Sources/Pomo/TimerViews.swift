@@ -389,34 +389,19 @@ private struct CompletionGlow: View {
     let start: Date
     var floatingRadius: CGFloat? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var opacity = 0.0
-    private let steadyOpacity = 0.2
-
     var body: some View {
-        let spread: CGFloat = floatingRadius != nil || reduceMotion || opacity > 0 ? 8 : 0
-        RoundedRectangle(cornerRadius: (floatingRadius ?? 10) + spread / 2,
-                         style: floatingRadius == nil ? .circular : .continuous)
-            .stroke(colors.accent.opacity(reduceMotion ? steadyOpacity : opacity), lineWidth: spread)
-            .padding(-spread / 2)
-            .allowsHitTesting(false)
-            .task(id: reduceMotion ? nil : start) {
-                guard !reduceMotion else { return }
-                // Use the original completion time so reopening a window skips elapsed pulses.
-                if start > Date() { try? await Task.sleep(for: .seconds(start.timeIntervalSinceNow)) }
-                let steps = 2 * PomoMotion.glowPulseCount
-                for step in 1...steps {
-                    guard !Task.isCancelled else { return }
-                    let end = start.addingTimeInterval(Double(step) * PomoMotion.glowHalfPeriod)
-                    let duration = end.timeIntervalSinceNow
-                    guard duration > 0 else { continue }
-                    let peak = !step.isMultiple(of: 2)
-                    withAnimation(.easeInOut(duration: duration)) {
-                        opacity = peak ? colors.glowOpacity : (step == steps ? steadyOpacity : 0)
-                    }
-                    try? await Task.sleep(for: .seconds(duration))
-                }
-                if !Task.isCancelled { opacity = steadyOpacity }
+        let radius = floatingRadius ?? 10
+        Group {
+            if reduceMotion {
+                RoundedRectangle(cornerRadius: radius + 8, style: floatingRadius == nil ? .circular : .continuous)
+                    .strokeBorder(colors.accent.opacity(0.2), lineWidth: 8)
+            } else {
+                CompletionEffect(kind: .glow(start: start, radius: radius, continuous: floatingRadius != nil,
+                                             peak: colors.glowOpacity), color: colors.accent)
             }
+        }
+        .padding(-8)
+        .allowsHitTesting(false)
     }
 }
 
@@ -486,12 +471,23 @@ struct FloatingTimerView: View {
             .background(RoundedRectangle(cornerRadius: metrics.stopCornerRadius).fill(.white))
             .overlay(alignment: .bottomLeading) {
                 if let progress = store.completionProgress {
-                    TimelineView(.explicit((0...Int(progress.duration)).map { progress.deadline.addingTimeInterval(Double($0) - progress.duration) })) { context in
-                        let remaining = min(1, max(0, progress.deadline.timeIntervalSince(context.date) / progress.duration))
-                        Capsule().fill(PomoPalette(dark: false).accent)
-                            .frame(width: (metrics.stopWidth - metrics.progressInset * 2) * remaining, height: 3)
-                            .animation(reduceMotion ? nil : .linear(duration: PomoMotion.stopBarDuration), value: remaining)
+                    let width = metrics.stopWidth - metrics.progressInset * 2
+                    let accent = PomoPalette(dark: false).accent
+                    Group {
+                        if reduceMotion {
+                            TimelineView(.explicit((0...Int(progress.duration)).map {
+                                progress.deadline.addingTimeInterval(Double($0) - progress.duration)
+                            })) { context in
+                                let remaining = progress.deadline.timeIntervalSince(context.date) / progress.duration
+                                Capsule().fill(accent).frame(width: width * min(1, max(0, remaining)))
+                            }
+                        } else {
+                            CompletionEffect(kind: .bar(deadline: progress.deadline, duration: progress.duration),
+                                             color: accent)
+                        }
                     }
+                    .frame(width: width, height: 3, alignment: .leading)
+                    .allowsHitTesting(false)
                     .padding(.leading, metrics.progressInset).padding(.bottom, 5)
                 }
             }

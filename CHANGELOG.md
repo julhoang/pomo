@@ -9,7 +9,7 @@
 
 ### 🔧 Improvements
 
-- When time is up, the red glow pulses five times, then stays steady. The progress bar under **Stop** uses shorter animations to reduce CPU usage.
+- When time is up, the red glow pulses gently five times, then stays steady. The bar under **Stop** now drains smoothly. Both animations use less CPU.
 - Duration previews use consistent units. Both `1h30` and `90m` show `1 hr 30 min`.
 - If a duration is too short or too long, the hint shows the 1-second minimum or 7-day maximum.
 - By default, Pomo silences alarms after 10 seconds, dismisses finished timers after 30 seconds, and enables increased contrast. Saved preferences still apply.

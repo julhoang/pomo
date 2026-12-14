@@ -8,7 +8,6 @@ enum PomoMotion {
     static let windowFadeDuration = 0.12
     static let glowPulseCount = 5
     static let glowHalfPeriod = 1.2
-    static let stopBarDuration = 0.15
 }
 
 extension AnyTransition {

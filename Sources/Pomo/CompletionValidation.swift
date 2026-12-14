@@ -1,9 +1,40 @@
-import Foundation
+import AppKit
+import QuartzCore
 import TimerCore
 
 /// Exercise completion policies without playing audio or changing user preferences.
 enum CompletionValidation {
+    @MainActor
+    private static func checkEffects() {
+        let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 100, height: 40),
+                             styleMask: [.borderless], backing: .buffered, defer: false)
+        let glow = CompletionEffect.EffectView(frame: window.contentView!.bounds)
+        window.contentView!.addSubview(glow)
+        let color = NSColor.red.cgColor
+        glow.configure(.glow(start: Date(), radius: 10, continuous: false, peak: 0.28), color: color)
+        let ring = glow.layer!.sublayers!.first!
+        let pulse = ring.animation(forKey: "pulse") as? CAKeyframeAnimation
+        let levels = pulse?.values as? [Double]
+        precondition(levels?.filter { $0 == 0.28 }.count == 5 && levels?.last == 0.2)
+        precondition(pulse?.duration == 12 && glow.hitTest(.zero) == nil)
+        glow.configure(.glow(start: Date().addingTimeInterval(-15), radius: 10,
+                             continuous: false, peak: 0.28), color: color)
+        precondition(ring.animation(forKey: "pulse") == nil && ring.opacity == 0.2)
+
+        let bar = CompletionEffect.EffectView(frame: NSRect(x: 0, y: 0, width: 100, height: 3))
+        window.contentView!.addSubview(bar)
+        bar.configure(.bar(deadline: Date().addingTimeInterval(15), duration: 30), color: color)
+        let fill = bar.layer!.sublayers!.first!
+        let drain = fill.animation(forKey: "drain") as? CABasicAnimation
+        let width = (drain?.fromValue as? NSNumber)?.doubleValue ?? 0
+        precondition((49...50).contains(width) && fill.bounds.width == 0 && bar.hitTest(.zero) == nil)
+        bar.configure(.bar(deadline: Date().addingTimeInterval(-1), duration: 30), color: color)
+        precondition(fill.animation(forKey: "drain") == nil)
+        print("PASS five completion pulses, steady glow, deadline-based Stop bar and click-through overlays")
+    }
+
     static func run() {
+        MainActor.assumeIsolated { checkEffects() }
         let suite = "app.pomo.completion-checks"
         let defaults = ValidationDefaults.make(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
