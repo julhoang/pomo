@@ -62,6 +62,14 @@ enum VisualValidation {
             store.presets = [10080, 10080, 10080, 10080]
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-long-presets.png")
             snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: false, path: directory + "/panel-long-presets.png")
+            let normalRecent = store.recentDuration
+            store.presets = [10080, 10079, 10078, 10077]
+            store.startDuration(Countdown.maximumDuration - 1)
+            store.cancel()
+            snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize, dark: false, path: directory + "/panel-long-presets-and-recent.png")
+            snapshot(TimerPanelView(store: store, preferences: {}, initialInput: "167:59:59"), size: TimerLayout.panelSize(expanded: true), dark: true, path: directory + "/panel-long-presets-and-recent-selected.png")
+            store.startDuration(normalRecent)
+            store.cancel()
             store.presets = [5, nil, 25, nil]
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-optional-presets.png")
             snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize, dark: false, path: directory + "/panel-optional-presets.png")

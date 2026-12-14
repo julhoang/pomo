@@ -220,30 +220,48 @@ struct TimerPanelView: View {
     }
 
     private func controls(_ parsed: Double?) -> some View {
-        HStack(spacing: 8) {
+        Group {
             if idle {
-                ForEach(Array(store.enabledPresets.prefix(3).enumerated()), id: \.offset) { _, minutes in
-                    chip("\(minutes)m", selected: parsed == Double(minutes * 60)) { store.preset(minutes) }
-                }
-                Spacer(minLength: 0)
-                chip(Self.shortDuration(store.recentDuration), icon: "clock.arrow.circlepath", recent: true,
-                     selected: parsed == store.recentDuration) {
-                    store.startDuration(store.recentDuration)
+                // Give the recent pill its full text width, using less padding when the row is crowded.
+                ViewThatFits(in: .horizontal) {
+                    idleControls(parsed, compact: false)
+                    idleControls(parsed, compact: true)
                 }
             } else {
-                chip("Restart", icon: "arrow.clockwise") { store.restart() }
-                if store.phase == .finished {
-                    chip("+5 min") { store.startDuration(300) }
-                } else {
-                    Button("Cancel") { store.cancel() }
-                        .font(PopoverTypography.font(12, weight: .medium))
-                        .foregroundColor(secondary).buttonStyle(PomoTextButtonStyle())
-                        .padding(.horizontal, 10)
+                HStack(spacing: 8) {
+                    chip("Restart", icon: "arrow.clockwise") { store.restart() }
+                    if store.phase == .finished {
+                        chip("+5 min") { store.startDuration(300) }
+                    } else {
+                        Button("Cancel") { store.cancel() }
+                            .font(PopoverTypography.font(12, weight: .medium))
+                            .foregroundColor(secondary).buttonStyle(PomoTextButtonStyle())
+                            .padding(.horizontal, 10)
+                    }
+                    Spacer(minLength: 0)
+                    moreMenu
                 }
-                Spacer(minLength: 0)
             }
-            moreMenu
         }.frame(height: 28)
+    }
+
+    private func idleControls(_ parsed: Double?, compact: Bool) -> some View {
+        let padding: CGFloat = compact ? 5 : 12
+        return HStack(spacing: compact ? 4 : 8) {
+            ForEach(Array(store.enabledPresets.prefix(3).enumerated()), id: \.offset) { _, minutes in
+                chip("\(minutes)m", selected: parsed == Double(minutes * 60), padding: padding) {
+                    store.preset(minutes)
+                }
+                .fixedSize(horizontal: !compact, vertical: false)
+            }
+            Spacer(minLength: 0)
+            chip(Self.shortDuration(store.recentDuration), icon: "clock.arrow.circlepath", recent: true,
+                 selected: parsed == store.recentDuration, padding: padding) {
+                store.startDuration(store.recentDuration)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            moreMenu
+        }
     }
 
     private var moreMenu: some View {
@@ -284,14 +302,14 @@ struct TimerPanelView: View {
     }
 
     private func chip(_ title: String, icon: String? = nil, recent: Bool = false,
-                      selected: Bool = false, action: @escaping () -> Void) -> some View {
+                      selected: Bool = false, padding: CGFloat = 12, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let icon { Image(systemName: icon).font(.system(size: 12)) }
-                Text(title).lineLimit(1).minimumScaleFactor(0.65)
+                Text(title).lineLimit(1).minimumScaleFactor(recent ? 1 : 0.65)
             }
             .font(PopoverTypography.font(12, weight: .medium)).monospacedDigit()
-            .padding(.horizontal, 12).frame(height: 28)
+            .padding(.horizontal, padding).frame(height: 28)
             .background(Capsule(style: .circular).fill(selected ? colors.selected : (recent ? colors.tint : colors.field)))
             .overlay(Capsule(style: .circular).strokeBorder(selected ? ink : outline, lineWidth: selected ? 2 : 1))
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: selected)
