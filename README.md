@@ -1,7 +1,7 @@
 <h1 align="center">Pomo</h1>
 
 <p align="center">
-  A macOS menu bar timer for focus sessions, coffee breaks, and everyday reminders.
+  Start a timer from your Mac’s menu bar and keep the countdown in sight.
 </p>
 
 <p align="center">
@@ -11,53 +11,83 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg"><strong>Download for Mac</strong></a> ·
   <a href="#install">Install</a> ·
   <a href="#start-a-timer">Start a timer</a> ·
   <a href="USER_GUIDE.md#keyboard-shortcuts">Keyboard shortcuts</a> ·
   <a href="USER_GUIDE.md">User guide</a>
 </p>
 
-## Highlights
-
-- **Type a duration or a deadline.** Enter `25m`, `1h30`, or `until 3pm` and preview when the timer will end.
-- **Repeat your routine.** Save up to four presets or start your last timer again with ⌘R.
-- **Keep time in sight.** Glance at the menu bar or drag a floating countdown anywhere on screen.
-- **Pick up where you left off.** Timers stay on schedule through sleep. Quitting Pomo stops a running timer. If time runs out while your Mac sleeps, Pomo alerts you on wake.
-
-Timers work offline. Pomo checks GitHub daily for updates unless you turn this off in Settings. No accounts or analytics.
-
 ## Install
 
-[**Download Pomo for Mac**](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg) · [SHA-256 checksum](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg.sha256)
+Pomo runs on **macOS 13 or later** on Apple Silicon and Intel Macs.
 
-Requires **macOS 13 or later** on Apple Silicon or Intel. Open the DMG, drag **Pomo** into **Applications**, then open it from Finder.
+1. [Download and open `Pomo.dmg`](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg).
+2. Drag **Pomo** into **Applications**.
+3. Open **Pomo** from Applications. Look for its clock icon in the menu bar.
 
-**First launch:** This build is ad hoc signed and has not been notarized by Apple. If macOS can’t verify the developer, follow [Apple’s guidance](https://support.apple.com/en-us/102445). Only if you trust the download and have verified it, choose **System Settings → Privacy & Security → Open Anyway**. Stop if macOS reports malware or damage.
+**If macOS blocks Pomo on first launch:** The GitHub build lacks Apple notarization, so macOS can show a warning that it can’t verify the developer or check the app for malicious software. If you trust the GitHub download, open **System Settings → Privacy & Security**, click **Open Anyway**, and confirm. If macOS reports damage or malware, leave the app closed. [Apple’s first-launch guide](https://support.apple.com/en-us/102445)
+
+<details>
+<summary>Optional: verify your download</summary>
+
+Save [the SHA-256 checksum](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg.sha256) next to `Pomo.dmg`. In Terminal, run the following command from that folder. If the check fails, discard the download.
+
+```sh
+shasum -a 256 -c Pomo.dmg.sha256
+```
+
+</details>
+
+## Start a timer
+
+1. Click the clock icon in the menu bar or press **Control + Option + T**.
+2. Type `25` for 25 minutes and press **Return**, or click a preset to start it immediately.
+3. Press **Escape** to close the panel. The countdown continues in the menu bar.
+
+Pomo shows when the timer will end before you start it.
+
+<details>
+<summary>Supported timer formats</summary>
+
+| Format | What to type | What it means |
+| --- | --- | --- |
+| Plain minutes | `25`, `1.5` | 25 minutes or 1 minute 30 seconds |
+| One unit | `25s`, `5m`, `2h`, `1.5 hours` | 25 seconds, 5 minutes, 2 hours, or 1 hour 30 minutes |
+| Hours and minutes | `1h30`, `1h30m`, `1 hour 30 minutes` | 1 hour 30 minutes |
+| Minutes and seconds | `1m30s`, `1 min 30 sec` | 1 minute 30 seconds |
+| Hours and seconds | `1h5s` | 1 hour 5 seconds |
+| Hours, minutes, and seconds | `1h30m15s`, `1 hour 30 minutes 15 seconds` | 1 hour 30 minutes 15 seconds |
+| Colon duration | `04:32`, `1:30:00` | 4 minutes 32 seconds or 1 hour 30 minutes |
+| 12-hour deadline | `until 3pm`, `until 3:30 pm` | The next 3:00 p.m. or 3:30 p.m. |
+| 24-hour deadline | `until 15:30`, `until 00:00` | The next 3:30 p.m. or midnight |
+
+Use `h`, `hr`, `hrs`, `hour`, or `hours` for hours. Minutes accept `m`, `min`, `mins`, `minute`, or `minutes`. Seconds accept `s`, `sec`, `secs`, `second`, or `seconds`.
+
+Durations range from 1 second to 7 days. Use `until` for a time of day. For example, `15:30` alone means 15 minutes 30 seconds.
+
+</details>
+
+- **Keep the countdown in view.** Press **⌘F** in the timer panel to show or hide the floating display. Drag it wherever you want it.
+- **Reuse a timer.** Press **⌘R** in the panel to start the recent duration. Open **… → Settings** to save up to four presets or change the alarm.
+- **Step away.** If the timer ends while your Mac sleeps, Pomo alerts you when it wakes. Quitting Pomo stops a running timer.
+
+[Explore the floating display](USER_GUIDE.md#floating-display) · [Customize Pomo](USER_GUIDE.md#settings) · [Troubleshoot the menu bar](USER_GUIDE.md#cant-find-the-timer)
+
+Pomo works offline and uses no accounts or analytics. You can turn off daily update checks in Settings.
+
+## Project
+
+[Contributing](CONTRIBUTING.md) · [Performance reports](CONTRIBUTING.md#performance-reports) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · [![CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml/badge.svg)](https://github.com/julhoang/pomo/actions/workflows/ci.yml)
 
 ### Build from source
 
-You’ll need Apple Command Line Tools with Swift 5.9 or later and Python 3.
-
-Download and unzip this repository or clone it. Open Terminal in the project folder and run the build script.
+Install the Apple Command Line Tools with Swift 5.9 or later and Python 3. Clone or unzip the repository, quit Pomo if it’s open, and run this command from the project folder.
 
 ```sh
 Scripts/build-app.sh
 ```
 
-The script builds Pomo and installs it in **Applications**, replacing any previous copy. Quit Pomo if it’s running, then open **Applications → Pomo** in Finder.
-
-## Start a timer
-
-1. Click Pomo in the menu bar or press **Control + Option + T**.
-2. Type `25` for 25 minutes and press **Return**. For a one-click start, choose a preset instead.
-3. Press **Escape** to close the panel. The countdown continues in the menu bar.
-
-When time’s up, choose **Stop**, **Restart**, or **+5 min**. Open **… → Settings** to change your presets, alarm volume, or global shortcut.
-
-[Explore the floating display](USER_GUIDE.md#floating-display) · [Customize Pomo](USER_GUIDE.md#settings) · [Troubleshoot the menu bar](USER_GUIDE.md#cant-find-the-timer)
-
-## Project
-
-[Contributing](CONTRIBUTING.md) · [Performance reports](CONTRIBUTING.md#performance-reports) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · [![CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml/badge.svg)](https://github.com/julhoang/pomo/actions/workflows/ci.yml)
+The script installs Pomo in **Applications**, replacing any previous copy. Add `--no-install` to build `dist/Pomo.app` without installing it.
 
 Pomo is released under the [MIT License](LICENSE). The bundled Inter font is distributed under the [SIL Open Font License](Sources/Pomo/Fonts/LICENSES.txt).
