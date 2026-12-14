@@ -215,7 +215,9 @@ struct TimerPanelView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay {
-            if store.phase == .finished { CompletionGlow(colors: colors) }
+            if finished, let start = store.completionStartedAt {
+                CompletionGlow(colors: colors, start: start.addingTimeInterval(0.4))
+            }
         }
         .overlay {
             RoundedRectangle(cornerRadius: 10)
@@ -384,21 +386,36 @@ struct TimerPanelView: View {
 
 private struct CompletionGlow: View {
     let colors: PomoPalette
+    let start: Date
+    var floatingRadius: CGFloat? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var glowing = false
+    @State private var opacity = 0.0
+    private let steadyOpacity = 0.2
+
     var body: some View {
-        let spread: CGFloat = reduceMotion || glowing ? 8 : 0
-        RoundedRectangle(cornerRadius: 10 + spread / 2)
-            .stroke(colors.accent.opacity(reduceMotion ? 0.2 : glowing ? colors.glowOpacity : 0),
-                    lineWidth: spread)
+        let spread: CGFloat = floatingRadius != nil || reduceMotion || opacity > 0 ? 8 : 0
+        RoundedRectangle(cornerRadius: (floatingRadius ?? 10) + spread / 2,
+                         style: floatingRadius == nil ? .circular : .continuous)
+            .stroke(colors.accent.opacity(reduceMotion ? steadyOpacity : opacity), lineWidth: spread)
             .padding(-spread / 2)
             .allowsHitTesting(false)
-            .task(id: reduceMotion) {
-                glowing = false
+            .task(id: reduceMotion ? nil : start) {
                 guard !reduceMotion else { return }
-                try? await Task.sleep(nanoseconds: 400_000_000)
-                guard !Task.isCancelled else { return }
-                withAnimation(PomoMotion.glow) { glowing = true }
+                // Use the original completion time so reopening a window skips elapsed pulses.
+                if start > Date() { try? await Task.sleep(for: .seconds(start.timeIntervalSinceNow)) }
+                let steps = 2 * PomoMotion.glowPulseCount
+                for step in 1...steps {
+                    guard !Task.isCancelled else { return }
+                    let end = start.addingTimeInterval(Double(step) * PomoMotion.glowHalfPeriod)
+                    let duration = end.timeIntervalSinceNow
+                    guard duration > 0 else { continue }
+                    let peak = !step.isMultiple(of: 2)
+                    withAnimation(.easeInOut(duration: duration)) {
+                        opacity = peak ? colors.glowOpacity : (step == steps ? steadyOpacity : 0)
+                    }
+                    try? await Task.sleep(for: .seconds(duration))
+                }
+                if !Task.isCancelled { opacity = steadyOpacity }
             }
     }
 }
@@ -444,7 +461,9 @@ struct FloatingTimerView: View {
         .frame(width: size.width - TimerLayout.floatingInset * 2, height: metrics.height)
         .background(RoundedRectangle(cornerRadius: metrics.cornerRadius, style: .continuous).fill(.black))
         .overlay {
-            if finished { FloatingCompletionGlow(cornerRadius: metrics.cornerRadius) }
+            if finished, let start = store.completionStartedAt {
+                CompletionGlow(colors: PomoPalette(dark: false), start: start, floatingRadius: metrics.cornerRadius)
+            }
         }
         .padding(TimerLayout.floatingInset)
         .frame(width: size.width, height: size.height)
@@ -471,7 +490,7 @@ struct FloatingTimerView: View {
                         let remaining = min(1, max(0, progress.deadline.timeIntervalSince(context.date) / progress.duration))
                         Capsule().fill(PomoPalette(dark: false).accent)
                             .frame(width: (metrics.stopWidth - metrics.progressInset * 2) * remaining, height: 3)
-                            .animation(reduceMotion ? nil : .linear(duration: 1), value: remaining)
+                            .animation(reduceMotion ? nil : .linear(duration: PomoMotion.stopBarDuration), value: remaining)
                     }
                     .padding(.leading, metrics.progressInset).padding(.bottom, 5)
                 }
@@ -479,24 +498,6 @@ struct FloatingTimerView: View {
         }
         .buttonStyle(PomoTextButtonStyle())
         .accessibilityLabel("Dismiss finished timer")
-    }
-}
-
-private struct FloatingCompletionGlow: View {
-    let cornerRadius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var glowing = false
-    var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius + 4, style: .continuous)
-            .stroke(PomoPalette(dark: false).accent
-                .opacity(reduceMotion ? 0.2 : glowing ? 0.28 : 0), lineWidth: 8)
-            .padding(-4)
-            .allowsHitTesting(false)
-            .task(id: reduceMotion) {
-                glowing = false
-                guard !reduceMotion else { return }
-                withAnimation(PomoMotion.glow) { glowing = true }
-            }
     }
 }
 
