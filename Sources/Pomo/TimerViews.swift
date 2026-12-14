@@ -360,11 +360,11 @@ struct TimerPanelView: View {
     private func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
     static func duration(_ seconds: Double) -> String {
         let value = Int(seconds.rounded()), h = value / 3600, m = value / 60 % 60, s = value % 60
-        if h > 0 {
-            return "\(h)h" + (m > 0 ? " \(m)m" : "") + (s > 0 ? " \(s)s" : "")
-        }
-        if m > 0 { return "\(m) min" + (s > 0 ? " \(s)s" : "") }
-        return "\(s) sec"
+        var parts: [String] = []
+        if h > 0 { parts.append("\(h) hr") }
+        if m > 0 { parts.append("\(m) min") }
+        if s > 0 || value == 0 { parts.append("\(s) sec") }
+        return parts.joined(separator: " ")
     }
     static func shortDuration(_ seconds: Double) -> String {
         let value = Int(seconds.rounded())
