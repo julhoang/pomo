@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.2](https://github.com/julhoang/pomo/releases/tag/v1.1.2)
+
+- Preview durations in consistent units. Both `1h30` and `90m` show `1 hr 30 min`. If a duration falls outside the 1-second to 7-day range, the hint explains which limit applies.
+- See update status in Settings and choose **Check Now** or **Update Now** to check for or download a release.
+- Timers set with `until` now end at the exact minute. The progress bar stays in sync when you add or subtract time.
+- Pomo recovers more reliably from damaged saved settings and overdue alarms.
+- By default, Pomo silences the alarm after 10 seconds, dismisses the finished timer after 30 seconds, and enables increased contrast. Your saved preferences still apply.
+
 ## [1.1.1](https://github.com/julhoang/pomo/releases/tag/v1.1.1)
 
 - Keep the recent timer pill text the same size for seconds, minutes, and hours, even when long presets crowd the row.
