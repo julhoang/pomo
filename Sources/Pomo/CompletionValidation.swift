@@ -7,6 +7,16 @@ enum CompletionValidation {
         let suite = "app.pomo.completion-checks"
         let defaults = ValidationDefaults.make(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
+        // Ignore any app preferences inherited by the validation suite.
+        final class EmptyDefaults: UserDefaults {
+            override func object(forKey defaultName: String) -> Any? { nil }
+        }
+        let fresh = TimerStore(defaults: EmptyDefaults(), restore: false, soundPlaybackEnabled: false)
+        precondition(fresh.autoMute && fresh.soundDuration == 10)
+        precondition(fresh.autoStop && fresh.autoStopDelay == 30 && fresh.contrast)
+
+        let saved = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        precondition(!saved.autoMute && !saved.autoStop && !saved.contrast)
         defaults.set(true, forKey: "autoMute")
         defaults.set("Unknown", forKey: "alarmSound")
         let timer = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
@@ -48,7 +58,7 @@ enum CompletionValidation {
         timer.setAutoStopDelay(999); precondition(timer.autoStopDelay == 300)
         timer.setFloatingOpacity(0); precondition(timer.floatingOpacity == 0.25)
         timer.setFloatingOpacity(2); precondition(timer.floatingOpacity == 1)
-        timer.setSoundDuration(.nan); precondition(timer.soundDuration == 5)
+        timer.setSoundDuration(.nan); precondition(timer.soundDuration == 10)
         timer.setSoundDuration(2); timer.setAutoStopDelay(4); timer.setFloatingOpacity(0.6)
         let restoredSettings = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
         precondition(restoredSettings.soundDuration == 2 && restoredSettings.autoStopDelay == 4 && restoredSettings.floatingOpacity == 0.6)

@@ -24,6 +24,8 @@ enum AlarmSound: String, CaseIterable {
 final class TimerStore: ObservableObject {
     static let floatingFontSizeRange = 20.0...72.0
     static let defaultFloatingFontSize = 20.0
+    private static let defaultSoundDuration = 10.0
+    private static let defaultAutoStopDelay = 30.0
     static let completionDelayRange = 1.0...300.0
     static let floatingOpacityRange = 0.25...1.0
     static let defaultPresets = [5, 10, 25, 45]
@@ -90,9 +92,9 @@ final class TimerStore: ObservableObject {
         self.soundPlaybackEnabled = soundPlaybackEnabled
         alarmSound = defaults.string(forKey: "alarmSound").flatMap(AlarmSound.init(rawValue:)) ?? .classic
         soundEnabled = defaults.object(forKey: "soundEnabled") == nil ? true : defaults.bool(forKey: "soundEnabled")
-        soundDuration = Self.bounded(defaults.object(forKey: "soundDuration") as? Double ?? 5, to: Self.completionDelayRange, fallback: 5).rounded()
-        autoStop = defaults.bool(forKey: "autoStop")
-        autoStopDelay = Self.bounded(defaults.object(forKey: "autoStopDelay") as? Double ?? 10, to: Self.completionDelayRange, fallback: 10).rounded()
+        soundDuration = Self.bounded(defaults.object(forKey: "soundDuration") as? Double ?? Self.defaultSoundDuration, to: Self.completionDelayRange, fallback: Self.defaultSoundDuration).rounded()
+        autoStop = defaults.object(forKey: "autoStop") as? Bool ?? true
+        autoStopDelay = Self.bounded(defaults.object(forKey: "autoStopDelay") as? Double ?? Self.defaultAutoStopDelay, to: Self.completionDelayRange, fallback: Self.defaultAutoStopDelay).rounded()
         floatingOpacity = Self.bounded(defaults.object(forKey: "floatingOpacity") as? Double ?? 1, to: Self.floatingOpacityRange, fallback: 1)
         floatingFontSize = Self.normalizedFloatingFontSize(
             defaults.object(forKey: "floatingFontSize") as? Double ?? Self.defaultFloatingFontSize
@@ -107,9 +109,9 @@ final class TimerStore: ObservableObject {
             return minutes > 0 ? min(10080, minutes) : nil
         }
         volume = defaults.object(forKey: "volume") == nil ? 0.5 : defaults.double(forKey: "volume")
-        autoMute = defaults.bool(forKey: "autoMute")
+        autoMute = defaults.object(forKey: "autoMute") as? Bool ?? true
         expanded = defaults.object(forKey: "expanded") == nil ? true : defaults.bool(forKey: "expanded")
-        contrast = defaults.bool(forKey: "contrast")
+        contrast = defaults.object(forKey: "contrast") as? Bool ?? true
         floating = defaults.object(forKey: "floating") as? Bool ?? true
         showFloatingOnStart = defaults.object(forKey: "showFloatingOnStart") as? Bool ?? true
         if restore, let data = defaults.data(forKey: "countdown"),
@@ -126,13 +128,13 @@ final class TimerStore: ObservableObject {
     }
 
     func setSoundDuration(_ seconds: Double) {
-        soundDuration = Self.bounded(seconds, to: Self.completionDelayRange, fallback: 5).rounded()
+        soundDuration = Self.bounded(seconds, to: Self.completionDelayRange, fallback: Self.defaultSoundDuration).rounded()
         defaults.set(soundDuration, forKey: "soundDuration")
         updateCompletion()
     }
 
     func setAutoStopDelay(_ seconds: Double) {
-        autoStopDelay = Self.bounded(seconds, to: Self.completionDelayRange, fallback: 10).rounded()
+        autoStopDelay = Self.bounded(seconds, to: Self.completionDelayRange, fallback: Self.defaultAutoStopDelay).rounded()
         defaults.set(autoStopDelay, forKey: "autoStopDelay")
         updateCompletion()
     }

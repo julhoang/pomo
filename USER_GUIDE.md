@@ -29,12 +29,12 @@ Open **… → Settings** to customize Pomo.
 - Up to four timer presets (5, 10, 25 and 45 minutes by default). Clear a field or right-click it and choose **Clear preset** to hide that slot. The first three enabled presets appear as pills; all enabled presets and the recent duration appear in the **…** menu.
 - Under **When time is up**, turn on **Play sound** and choose Classic (default), Bloom, Drop, Wood, Crystal, Zen, Pulse, or Ripple. Pomo remembers your selection.
 - Click the play button beside **Alarm sound** or release the volume slider to preview the sound at the current volume.
-- Optional **Silence after** sound limit (1–300 seconds, 5 seconds by default).
-- Optional **Dismiss after** delay for the finished timer (1–300 seconds, 10 seconds by default). This also silences the alarm.
+- **Silence after** is on by default and mutes the alarm after 10 seconds (adjustable from 1–300 seconds).
+- **Dismiss after** is on by default and closes the finished timer after 30 seconds (adjustable from 1–300 seconds). It also silences any remaining alarm.
 - Compact clock icon or countdown text (such as `10:00`) in the menu bar.
 - Floating display font size (20–72 pt, 20 pt by default). The pill and controls resize automatically.
 - Floating display opacity (25–100%, 100% by default).
-- Increased contrast.
+- **Increase contrast** is on by default.
 - Launch at login.
 
 Move the app to Applications before enabling launch at login. macOS may ask you to approve it in **System Settings → General → Login Items**.
