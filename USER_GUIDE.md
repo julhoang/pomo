@@ -41,9 +41,9 @@ Move the app to Applications before enabling launch at login. macOS may ask you 
 
 ## Updates
 
-Pomo checks GitHub for new releases at launch and then once a day while open, skipping checks made within the last 24 hours. These requests include no timer data. In **Settings → General → Updates**, you can turn off automatic checks or choose **Check for Updates** anytime.
+Pomo checks GitHub for new releases at launch and then once a day while open, skipping checks made within the last 24 hours. These requests include no timer data. In **Settings → General → Updates**, you can turn off automatic checks or choose **Check Now** anytime.
 
-When a newer version is available, open the idle timer and choose **Download**. Dismissing the notice hides it for that version only. The download remains available in Settings. Once your timer is done, quit Pomo, open the downloaded DMG, drag Pomo into Applications, choose Replace, and reopen Pomo.
+When a newer version is available, open the idle timer and choose **Download**. Dismissing the notice hides it for that version only. In Settings, **Update Now** downloads the same disk image. Once your timer is done, quit Pomo, open the downloaded DMG, drag Pomo into Applications, choose Replace, and reopen Pomo.
 
 ## Keyboard shortcuts
 

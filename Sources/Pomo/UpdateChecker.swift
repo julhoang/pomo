@@ -10,8 +10,12 @@ final class UpdateChecker: ObservableObject {
     private var timer: Timer?
     @Published private(set) var download: URL?
     @Published private(set) var version = ""
-    @Published private(set) var checking = false
-    @Published private(set) var status = ""
+    enum Status: Equatable {
+        case unchecked, checking, current, failed
+        case available(version: String, download: URL)
+    }
+    @Published private(set) var status: Status = .unchecked
+    private var checking: Bool { status == .checking }
     @Published var automatic = UserDefaults.standard.object(forKey: "automaticUpdates") as? Bool ?? true {
         didSet {
             defaults.set(automatic, forKey: "automaticUpdates")
@@ -44,17 +48,16 @@ final class UpdateChecker: ObservableObject {
         let release = try JSONDecoder().decode(PomoRelease.self, from: data)
         download = try release.download(after: installed)
         version = release.version
-        status = download == nil ? "Pomo is up to date." : ""
+        status = download.map { .available(version: version, download: $0) } ?? .current
     }
 
     func check() {
         guard !checking else { return }
-        checking = true
+        status = .checking
         timer?.invalidate()
         Task {
             defer {
                 defaults.set(Date(), forKey: "lastUpdateCheck")
-                checking = false
                 schedule()
             }
             do {
@@ -67,7 +70,7 @@ final class UpdateChecker: ObservableObject {
                 try apply(data)
                 defaults.set(data, forKey: "latestRelease")
             } catch {
-                status = "Couldn’t check for updates."
+                status = .failed
             }
         }
     }
