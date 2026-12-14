@@ -108,19 +108,34 @@ final class TimerStore: ObservableObject {
             let minutes = index < savedPresets.count ? savedPresets[index] : Self.defaultPresets[index]
             return minutes > 0 ? min(10080, minutes) : nil
         }
-        volume = defaults.object(forKey: "volume") == nil ? 0.5 : defaults.double(forKey: "volume")
+        volume = Self.bounded(defaults.object(forKey: "volume") as? Double ?? 0.5, to: 0...1, fallback: 0.5)
         autoMute = defaults.object(forKey: "autoMute") as? Bool ?? true
         expanded = defaults.object(forKey: "expanded") == nil ? true : defaults.bool(forKey: "expanded")
         contrast = defaults.object(forKey: "contrast") as? Bool ?? true
         floating = defaults.object(forKey: "floating") as? Bool ?? true
         showFloatingOnStart = defaults.object(forKey: "showFloatingOnStart") as? Bool ?? true
         if restore, let data = defaults.data(forKey: "countdown"),
-           let saved = try? JSONDecoder().decode(Countdown.self, from: data) {
+           let saved = try? JSONDecoder().decode(Countdown.self, from: data),
+           Self.canRestore(saved) {
             countdown = saved
             countdown.tick()
+            if saved.phase == .finished, let start = defaults.object(forKey: "completionStartedAt") as? Date,
+               start <= Date() {
+                completionStartedAt = start
+            }
         }
-        if phase == .finished { completionStartedAt = defaults.object(forKey: "completionStartedAt") as? Date }
         updateTicker()
+    }
+
+    // Codable verifies field types, but a running snapshot also needs a usable deadline.
+    private static func canRestore(_ timer: Countdown) -> Bool {
+        guard (1...Countdown.maximumDuration).contains(timer.duration),
+              (0...Countdown.maximumDuration).contains(timer.remaining),
+              timer.totalDuration >= 0, timer.totalDuration < Double(Int.max),
+              (timer.phase == .running) == (timer.deadline != nil),
+              (timer.phase == .finished) == (timer.remaining == 0) else { return false }
+        if let deadline = timer.deadline, deadline.timeIntervalSinceNow > Countdown.maximumDuration { return false }
+        return timer.phase == .finished || timer.totalDuration > 0
     }
 
     private static func bounded(_ value: Double, to range: ClosedRange<Double>, fallback: Double) -> Double {
@@ -182,23 +197,21 @@ final class TimerStore: ObservableObject {
     }
 
     func select(_ seconds: Double) { countdown.select(seconds); persist() }
-    func startDuration(_ seconds: Double) {
-        guard seconds.isFinite, seconds >= 1, seconds <= Countdown.maximumDuration else { return }
-        if seconds != recentDuration && !enabledPresets.contains(where: { Double($0 * 60) == seconds }) {
-            recentDuration = seconds
-            defaults.set(seconds, forKey: "recentDuration")
+    func startDuration(_ seconds: Double, at now: Date = Date()) {
+        guard let next = Countdown(runningFor: seconds, at: now) else { return }
+        if next.duration != recentDuration && !enabledPresets.contains(where: { Double($0 * 60) == next.duration }) {
+            recentDuration = next.duration
+            defaults.set(next.duration, forKey: "recentDuration")
         }
-        startNewCountdown(seconds)
+        startNewCountdown(next)
     }
     func preset(_ minutes: Int?) {
-        guard let minutes, minutes > 0 else { return }
-        startNewCountdown(Double(min(10080, minutes)) * 60)
+        guard let minutes, minutes > 0,
+              let next = Countdown(runningFor: Double(min(10080, minutes)) * 60, at: Date()) else { return }
+        startNewCountdown(next)
     }
-    private func startNewCountdown(_ seconds: Double) {
+    private func startNewCountdown(_ next: Countdown) {
         stopCompletion()
-        var next = Countdown()
-        next.select(seconds)
-        next.start()
         countdown = next
         showFloatingIfEnabled()
         persist()
@@ -236,7 +249,7 @@ final class TimerStore: ObservableObject {
     }
 
     func tick(at now: Date = Date()) {
-        if phase == .finished { updateCompletion(); return }
+        if phase == .finished { updateCompletion(at: now); return }
         guard phase == .running else { return }
         let previous = phase
         countdown.tick(at: now)
@@ -264,12 +277,13 @@ final class TimerStore: ObservableObject {
         // Refresh at the next displayed second, using the deadline for accuracy
         // after sleep or delayed callbacks. Idle and paused timers need no wakeups.
         let remaining = max(0, deadline.timeIntervalSinceNow)
-        let fraction = remaining.truncatingRemainder(dividingBy: 1)
-        let delay = remaining <= 0 ? 0.001 : (fraction > 0.001 ? fraction : min(1, remaining))
-        let timer = Timer(fire: Date().addingTimeInterval(delay), interval: 1, repeats: true) { [weak self] _ in
-            self?.tick()
+        let fireDate = deadline.addingTimeInterval(-max(0, ceil(remaining) - 1))
+        let timer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.tick()
+            if self.phase == .running { self.updateTicker() }
         }
-        timer.tolerance = 0.05
+        timer.tolerance = fireDate == deadline ? 0 : 0.05
         ticker = timer
         RunLoop.main.add(timer, forMode: .common)
     }
@@ -282,7 +296,9 @@ final class TimerStore: ObservableObject {
     }
 
     func handleRestoredCompletion() {
-        if phase == .finished { beginCompletion(restoring: true) }
+        guard phase == .finished else { return }
+        beginCompletion(restoring: true)
+        if phase == .finished { persist() }
     }
 
     func setLogin(_ enabled: Bool) {

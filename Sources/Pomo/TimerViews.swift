@@ -79,10 +79,21 @@ struct TimerPanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let parsed = idle ? Countdown.parse(draft) : nil
+            let now = Date()
+            let parsed = idle ? Countdown.parse(draft, now: now) : nil
             inputBox(parsed)
             if expanded {
-                Text(hint(parsed))
+                Group {
+                    if idle, parsed != nil {
+                        // The preview can cross a minute boundary while the draft stays unchanged.
+                        TimelineView(.periodic(from: now, by: 1)) { _ in
+                            let instant = Date()
+                            Text(hint(Countdown.parse(draft, now: instant), now: instant))
+                        }
+                    } else {
+                        Text(hint(parsed, now: now))
+                    }
+                }
                     .font(PopoverTypography.font(11, weight: .medium))
                     .foregroundColor(idle && parsed == nil ? colors.danger : secondary)
                     .lineLimit(1)
@@ -185,7 +196,7 @@ struct TimerPanelView: View {
             .buttonStyle(PomoTextButtonStyle())
             .disabled(idle && parsed == nil)
             .accessibilityLabel(idle ? "Start timer" : primaryTitle + " timer")
-            .keyboardShortcut(.space, modifiers: [])
+            .keyboardShortcut(inputFocused ? nil : KeyboardShortcut(.space, modifiers: []))
             .id(layerPhase)
             .transition(.popoverSwap(y: idle ? -6 : 6, delay: 0.06, reduced: reduceMotion))
         }
@@ -329,7 +340,7 @@ struct TimerPanelView: View {
     private var progress: Double {
         1 - store.countdown.remainingFraction
     }
-    private func hint(_ parsed: Double?) -> String {
+    private func hint(_ parsed: Double?, now: Date) -> String {
         if idle {
             guard let seconds = parsed else {
                 let input = draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -337,7 +348,7 @@ struct TimerPanelView: View {
                     ? "Cannot parse time - Try until 3pm or until 15:30"
                     : "Cannot parse time - Try 25s, 10m or 1h30"
             }
-            return Self.duration(seconds) + " · ends " + clock(Date().addingTimeInterval(seconds))
+            return Self.duration(ceil(seconds)) + " · ends " + clock(now.addingTimeInterval(seconds))
         }
         if store.phase == .finished {
             guard let end = store.countdown.finishedAt ?? store.completionStartedAt else { return "Finished" }
@@ -362,8 +373,9 @@ struct TimerPanelView: View {
             + (seconds > 0 || value == 0 ? "\(seconds)s" : "")
     }
     private func start() {
-        guard let seconds = Countdown.parse(draft) else { return }
-        store.startDuration(seconds)
+        let now = Date()
+        guard let seconds = Countdown.parse(draft, now: now) else { return }
+        store.startDuration(seconds, at: now)
     }
     private func primary() { if idle { start() } else { store.primary() } }
 }
@@ -946,7 +958,7 @@ private struct PresetEditor: View {
         .onDisappear { if editing { commit() } }
         .help("Click to edit. Leave blank to hide this preset.")
         .contextMenu {
-            Button("Clear preset") { value = nil }.disabled(value == nil)
+            Button("Clear preset") { editing = false; value = nil }.disabled(value == nil)
         }
     }
     private func commit() {

@@ -18,6 +18,14 @@ public struct Countdown: Codable, Equatable {
 
     public init() {}
 
+    // Keep the first deadline exact. Restart and recent use the whole seconds shown to the user.
+    public init?(runningFor seconds: TimeInterval, at now: Date) {
+        guard seconds > 0, seconds <= Self.maximumDuration else { return nil }
+        duration = ceil(seconds)
+        remaining = seconds
+        start(at: now)
+    }
+
     public mutating func select(_ seconds: TimeInterval) {
         guard (phase == .idle || phase == .paused), seconds.isFinite else { return }
         phase = .idle
@@ -150,7 +158,8 @@ public struct Countdown: Codable, Equatable {
                 hour24 = hour % 12 + (parts[2] == "pm" ? 12 : 0)
             }
             guard let end = calendar.nextDate(after: now, matching: DateComponents(hour: hour24, minute: minute, second: 0), matchingPolicy: .nextTime) else { return nil }
-            seconds = end.timeIntervalSince(now)
+            let interval = end.timeIntervalSince(now)
+            return interval > 0 && interval <= maximumDuration ? interval : nil
         } else {
             let parts = value.split(separator: ":", omittingEmptySubsequences: false)
             guard (2...3).contains(parts.count),
@@ -159,7 +168,7 @@ public struct Countdown: Codable, Equatable {
             guard values.count == parts.count, values.dropFirst().allSatisfy({ $0 < 60 }) else { return nil }
             seconds = values.reduce(0) { $0 * 60 + $1 }
         }
-        guard seconds.isFinite, seconds.rounded() >= 1, seconds <= maximumDuration else { return nil }
+        guard seconds.isFinite, seconds >= 1, seconds <= maximumDuration else { return nil }
         return seconds.rounded()
     }
 }

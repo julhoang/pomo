@@ -64,8 +64,9 @@ final class TimerPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func keyDown(with event: NSEvent) {
-        if [36, 76].contains(event.keyCode), !(firstResponder is NSTextView) { primaryAction?() }
-        else { super.keyDown(with: event) }
+        if [36, 76].contains(event.keyCode), !(firstResponder is NSTextView) {
+            if !event.isARepeat { primaryAction?() }
+        } else { super.keyDown(with: event) }
     }
 }
 
@@ -176,7 +177,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.shortcut.record(event)
                 return nil
             }
-            if event.type == .keyDown, event.modifierFlags.contains(.command) {
+            if event.type == .keyDown,
+               event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command {
                 if event.charactersIgnoringModifiers == "," { self.showPreferences(); return nil }
                 if event.charactersIgnoringModifiers == "q" { NSApp.terminate(nil); return nil }
             }
@@ -221,7 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             menu.addItem(withTitle: "Settings", action: #selector(showPreferences), keyEquivalent: ",").target = self
             menu.addItem(withTitle: "Quit Pomo", action: #selector(quit), keyEquivalent: "q").target = self
             if let button = statusButton { menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button) }
-        } else if panelPresented { hidePanel() }
+        } else if panelPresented || panelPresentationDeadline != nil { hidePanel() }
         else { showPanel() }
     }
 
@@ -349,6 +351,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let animate = animated && !CommandLine.arguments.contains("--smoke")
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if visible {
+            // Reopening during the fade must discard the previous field editor and draft.
+            if window === panel && window.isVisible { window.contentView = nil }
             installContentIfNeeded(for: window)
             if !window.isVisible { window.alphaValue = animate ? 0 : 1 }
             window.orderFrontRegardless()
@@ -802,6 +806,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         precondition(panel.firstResponder is NSTextView)
         precondition(pressCommand("1", code: 18))
         precondition(store.phase == .running && store.countdown.duration == 300)
+        panel.makeFirstResponder(nil)
+        panel.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+            characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: true, keyCode: 36)!)
+        precondition(store.phase == .running, "Holding Return must not pause a newly started timer")
         store.presets[1] = nil
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
         precondition(!pressCommand("2", code: 19))

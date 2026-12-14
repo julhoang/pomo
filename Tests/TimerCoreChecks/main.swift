@@ -237,6 +237,42 @@ check("Editing a paused timer selects a new duration without resuming") {
     timer.start(at: start.addingTimeInterval(100))
     try expect(timer.phase == .running && timer.remaining == 2460)
 }
+check("Local deadlines retain the exact minute at fractional start times") {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let target = calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 15))!
+    for interval in [60.75, 30.25, 1.001, 0.25] {
+        let now = target.addingTimeInterval(-interval)
+        let seconds = Countdown.parse("until 3pm", now: now, calendar: calendar)
+        try expect(seconds == target.timeIntervalSince(now),
+                   "Lost precision at \(interval) seconds")
+        var timer = Countdown(runningFor: seconds!, at: now)!
+        try expect(timer.deadline == target && timer.duration == ceil(interval))
+        timer.tick(at: target.addingTimeInterval(-0.001))
+        try expect(timer.phase == .running)
+        timer.tick(at: target)
+        try expect(timer.phase == .finished && timer.finishedAt == target)
+    }
+}
+check("Typed durations respect the minimum before rounding") {
+    try expect(Countdown.parse("0.9s") == nil)
+    try expect(Countdown.parse("0.01") == nil)
+    try expect(Countdown.parse("1.5s") == 2)
+}
+check("Local deadlines account for daylight saving transitions") {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "America/New_York")!
+    for (month, day, hours) in [(3, 8, 2), (11, 1, 4)] {
+        let midnight = calendar.date(from: DateComponents(year: 2026, month: month, day: day))!
+        try expect(Countdown.parse("until 3am", now: midnight, calendar: calendar) == Double(hours * 3600))
+    }
+}
+check("Every whole-minute preset round trips through display and input") {
+    for minutes in 1...10080 {
+        let seconds = Double(minutes * 60)
+        try expect(Countdown.parse(Countdown.formatted(seconds)) == seconds)
+    }
+}
 check("Countdown formatting") {
     for (seconds, output) in [(0.0, "00:00"), (272, "04:32"), (3600, "1:00:00"), (90061, "25:01:01"), (.infinity, "00:00")] {
         try expect(Countdown.formatted(seconds) == output)
