@@ -2,25 +2,11 @@ import AppKit
 import SwiftUI
 
 enum PomoMotion {
-    static let controlSwapDuration = 0.48
+    static let floatingResizeDuration = 0.26
     static let panelResizeDuration = 0.26
     static let panelCollapseDuration = 0.16
     static let windowFadeDuration = 0.12
-    static let rulerDuration = 0.16
-}
-
-private struct DefocusedControl: AnimatableModifier {
-    var amount: CGFloat
-    var animatableData: CGFloat {
-        get { amount }
-        set { amount = newValue }
-    }
-    func body(content: Content) -> some View {
-        content
-            .blur(radius: amount * 10)
-            .opacity(1 - amount)
-            .scaleEffect(x: 1 - amount * 0.08, y: 1 - amount * 0.04, anchor: .leading)
-    }
+    static let glow = Animation.easeInOut(duration: 1.2).repeatForever(autoreverses: true)
 }
 
 extension AnyTransition {
@@ -32,17 +18,30 @@ extension AnyTransition {
                            removal: .offset(y: y).combined(with: .opacity).animation(.easeIn(duration: 0.12)))
     }
 
-    static var defocused: AnyTransition {
-        .modifier(active: DefocusedControl(amount: 1), identity: DefocusedControl(amount: 0))
+    // Fade the field out completely before showing the countdown in the same space.
+    static func fieldSwap(reduced: Bool) -> AnyTransition {
+        guard !reduced else { return .identity }
+        let fadeOut = 0.10
+        return .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: PomoMotion.panelResizeDuration - fadeOut).delay(fadeOut)),
+            removal: .opacity.animation(.easeIn(duration: fadeOut))
+        )
+    }
+}
+
+struct PressFeedback: ViewModifier {
+    let pressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content
+            .opacity(pressed ? 0.7 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: pressed ? 0.06 : 0.16), value: pressed)
     }
 }
 
 struct PomoTextButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.32 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: configuration.isPressed ? 0.06 : 0.16), value: configuration.isPressed)
+        configuration.label.modifier(PressFeedback(pressed: configuration.isPressed))
     }
 }
 

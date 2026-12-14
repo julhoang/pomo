@@ -72,6 +72,24 @@ check("Adjust live deadlines and restore paused adjustments without changing res
     saved.restart(at: start)
     try expect(saved.remaining == 600 && saved.totalDuration == 600)
 }
+check("Progress tracks the adjusted duration through pause, restart and expiry") {
+    var timer = Countdown()
+    timer.select(600)
+    timer.start(at: start)
+    let now = start.addingTimeInterval(120)
+    timer.adjust(by: 300, at: now)
+    try expect(timer.remainingFraction == 780.0 / 900)
+    timer.pause(at: now)
+    timer.adjust(by: -300, at: now)
+    try expect(timer.remainingFraction == 0.8)
+    timer.start(at: now)
+    timer.tick(at: now.addingTimeInterval(180))
+    try expect(timer.remainingFraction == 0.5)
+    timer.restart(at: now)
+    try expect(timer.remainingFraction == 1 && timer.totalDuration == 600)
+    timer.adjust(by: -600, at: now)
+    try expect(timer.remainingFraction == 0)
+}
 check("Time adjustments honor expiry and the seven-day limit") {
     var timer = Countdown()
     timer.select(Countdown.maximumDuration)

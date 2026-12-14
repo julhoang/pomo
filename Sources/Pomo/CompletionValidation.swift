@@ -7,11 +7,7 @@ enum CompletionValidation {
         let suite = "app.pomo.completion-checks"
         let defaults = ValidationDefaults.make(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
-        // Ignore any app preferences inherited by the validation suite.
-        final class EmptyDefaults: UserDefaults {
-            override func object(forKey defaultName: String) -> Any? { nil }
-        }
-        let fresh = TimerStore(defaults: EmptyDefaults(), restore: false, soundPlaybackEnabled: false)
+        let fresh = ValidationDefaults.freshStore()
         precondition(fresh.autoMute && fresh.soundDuration == 10)
         precondition(fresh.autoStop && fresh.autoStopDelay == 30 && fresh.contrast)
 
@@ -112,6 +108,15 @@ enum CompletionValidation {
 
 /// Explicit baselines prevent UserDefaults suites from inheriting app preferences.
 enum ValidationDefaults {
+    static func freshStore() -> TimerStore {
+        // Ignore app preferences inherited by the validation suite.
+        final class EmptyDefaults: UserDefaults {
+            override func object(forKey defaultName: String) -> Any? { nil }
+        }
+        return TimerStore(defaults: EmptyDefaults(suiteName: "app.pomo.fresh-checks")!,
+                          restore: false, soundPlaybackEnabled: false)
+    }
+
     static func make(_ suite: String) -> UserDefaults {
         let defaults = UserDefaults(suiteName: suite)!
         defaults.setPersistentDomain([

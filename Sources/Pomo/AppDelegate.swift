@@ -466,7 +466,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if floatingPanel.isVisible && !CommandLine.arguments.contains("--smoke")
                 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.26
+                    context.duration = PomoMotion.floatingResizeDuration
                     context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
                     floatingPanel.animator().setFrame(frame, display: true)
                 }
@@ -486,7 +486,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             button.toolTip = tooltip
             button.setAccessibilityValue(label)
         }
-        let fraction = min(1, max(0, store.countdown.remaining / max(1, store.countdown.duration)))
+        let fraction = store.countdown.remainingFraction
         let progress = !store.expanded && active ? Int(fraction * 120) : 0
         let signature = "\(store.expanded ? label : "icon")|\(active)|\(store.contrast)|\(progress)"
         guard signature != statusSignature else { return }

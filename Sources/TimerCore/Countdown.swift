@@ -7,6 +7,10 @@ public struct Countdown: Codable, Equatable {
     public private(set) var duration: TimeInterval = 25 * 60
     private var adjustedDuration: TimeInterval?
     public var totalDuration: TimeInterval { adjustedDuration ?? duration }
+    public var remainingFraction: Double {
+        guard totalDuration > 0 else { return 0 }
+        return min(1, max(0, remaining / totalDuration))
+    }
     public private(set) var remaining: TimeInterval = 25 * 60
     public private(set) var deadline: Date?
     // The alarm may start later if the Mac was asleep at the deadline.

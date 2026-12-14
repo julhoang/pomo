@@ -44,6 +44,9 @@ enum VisualValidation {
             }
             store.setFloatingFontSize(TimerStore.defaultFloatingFontSize)
             store.volume = 0.5
+            let fresh = ValidationDefaults.freshStore()
+            snapshot(PreferencesView(store: fresh), size: TimerLayout.preferencesSize(), dark: false,
+                     path: directory + "/preferences-first-install.png")
             store.contrast = true
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: true, path: directory + "/preferences-dark.png")
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-light.png")
