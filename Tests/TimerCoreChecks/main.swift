@@ -144,6 +144,28 @@ check("Duration entry and validation") {
         try expect(Countdown.parse(invalid) == nil, "Should reject \(invalid)")
     }
 }
+check("Duration entry accepts recent pill labels with seconds") {
+    for (input, output) in [
+        ("1m30s", 90.0), ("1h5s", 3605), ("1h1m1s", 3661),
+        ("1 hr 2 mins 3 secs", 3723), ("167h59m59s", Countdown.maximumDuration - 1)
+    ] {
+        try expect(Countdown.parse(input) == output, "Incorrect parsing for \(input)")
+    }
+    for invalid in ["168h1s", "1h2m3", "1m2h3s", "1m2m3s"] {
+        try expect(Countdown.parse(invalid) == nil, "Should reject \(invalid)")
+    }
+}
+check("Duration entry accepts full unit names and consistent abbreviations") {
+    for (input, output) in [
+        ("90 minutes", 5400.0), ("2 hours", 7200), ("1 hour 30 minutes", 5400),
+        ("1 hr 30 mins", 5400), ("1 hrs 30 min", 5400), ("1.5 hours", 5400),
+        ("1 minute 1 second", 61), ("2 seconds", 2), ("1 hour 1 minute 30 seconds", 3690)
+    ] {
+        try expect(Countdown.parse(input) == output, "Incorrect parsing for \(input)")
+    }
+    try expect(Countdown.parse("169 hours") == nil)
+    try expect(Countdown.parse("10 minutes 2 hours") == nil)
+}
 check("Local end time rolls forward to the next day") {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -151,12 +173,14 @@ check("Local end time rolls forward to the next day") {
     for entry in ["until 3pm", "UNTIL 12:59 AM", "until  09:00pm"] {
         for length in 1..<entry.count {
             let prefix = String(entry.prefix(length))
-            try expect(Countdown.isIncompleteEndTime(prefix))
-            try expect(Countdown.parse(prefix) == nil)
+            let complete24HourPrefixes = ["UNTIL 12:59", "until  09:00"]
+            let complete = complete24HourPrefixes.contains(prefix.trimmingCharacters(in: .whitespaces))
+            try expect(Countdown.isIncompleteEndTime(prefix) == !complete, "Unexpected partial state for \(prefix)")
+            try expect((Countdown.parse(prefix, now: now, calendar: calendar) != nil) == complete)
         }
         try expect(!Countdown.isIncompleteEndTime(entry))
     }
-    for typo in ["", "untli", "until3", "until x", "until 00", "until 13", "until 3:6", "until 3:1p", "until 3px", "coffee"] {
+    for typo in ["", "untli", "until3", "until x", "until 24", "until 3:6", "until 3:1p", "until 3px", "coffee"] {
         try expect(!Countdown.isIncompleteEndTime(typo))
     }
     try expect(Countdown.parse("until 3pm", now: now, calendar: calendar) == 3600)
@@ -165,6 +189,24 @@ check("Local end time rolls forward to the next day") {
     timer.select(25); timer.start(at: start)
     timer.tick(at: start.addingTimeInterval(25))
     try expect(timer.phase == .finished)
+}
+check("24-hour deadlines require minutes and roll over at midnight") {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 14))!
+    for (input, output) in [("until 15:30", 5400.0), ("until 13:30", 84600), ("until 00:00", 36000), ("until 9:30", 70200)] {
+        try expect(Countdown.parse(input, now: now, calendar: calendar) == output, "Incorrect parsing for \(input)")
+        try expect(!Countdown.isIncompleteEndTime(input))
+    }
+    for partial in ["until 00", "until 15", "until 15:", "until 15:3"] {
+        try expect(Countdown.isIncompleteEndTime(partial))
+        try expect(Countdown.parse(partial, now: now, calendar: calendar) == nil)
+    }
+    for invalid in ["until 24:00", "until 15:60", "until 15:30pm", "until 00:00am"] {
+        try expect(!Countdown.isIncompleteEndTime(invalid))
+        try expect(Countdown.parse(invalid, now: now, calendar: calendar) == nil)
+    }
+    try expect(Countdown.parse("15:30") == 930)
 }
 check("Editing a paused timer selects a new duration without resuming") {
     var timer = Countdown()

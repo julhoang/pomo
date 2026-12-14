@@ -334,7 +334,7 @@ struct TimerPanelView: View {
             guard let seconds = parsed else {
                 let input = draft.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 return input.hasPrefix("unt")
-                    ? "Cannot parse time - Try until 3pm or until 3:30pm"
+                    ? "Cannot parse time - Try until 3pm or until 15:30"
                     : "Cannot parse time - Try 25s, 10m or 1h30"
             }
             return Self.duration(seconds) + " · ends " + clock(Date().addingTimeInterval(seconds))

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1](https://github.com/julhoang/pomo/releases/tag/v1.1.1)
+
+- Keep the recent timer pill text the same size for seconds, minutes, and hours, even when long presets crowd the row.
+- Enter durations with full unit names or mixed units, such as `1 hour 30 minutes`, `1m30s`, or `167h59m59s`.
+- Use 24-hour deadlines such as `until 15:30` alongside existing AM/PM inputs.
+
 ## [1.1.0](https://github.com/julhoang/pomo/releases/tag/v1.1.0)
 
 - **Quitting Pomo now stops a running timer.** Paused timers stay paused when you reopen the app.

@@ -5,7 +5,7 @@
 ## Getting started
 
 1. Click Pomo in the menu bar to open the timer.
-2. Type a time, such as `25s`, `10m`, `1h30` or `until 3pm`.
+2. Type a duration such as `25s`, `10m`, `1h30`, or `1 hour 30 minutes`. For a deadline, type `until 3pm` or `until 15:30`.
 3. Press **Return** or click **Start**. A preset or the recent-duration pill starts immediately.
 
 You can type minutes such as `25`, `90` or `1.5`, or a time such as `04:32` (4 minutes, 32 seconds) or `1:30:00` (1 hour, 30 minutes). Typed durations support one second through seven days. Press **Return** to start or **Escape** to close the panel. The hint previews the duration and end time.

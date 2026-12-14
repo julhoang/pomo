@@ -85,13 +85,23 @@ public struct Countdown: Codable, Equatable {
         return String(format: "%02d:%02d", value / 60, value % 60)
     }
 
-    private static let quantity = try! NSRegularExpression(pattern: #"^(\d+(?:\.\d+)?)\s*(s|sec|secs|m|min|mins|h|hr|hrs)?$"#)
-    private static let hoursMinutes = try! NSRegularExpression(pattern: #"^(\d+)\s*(?:h|hr)\s*(\d+)\s*(?:m|min)?$"#)
-    private static let endTime = try! NSRegularExpression(pattern: #"^until\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)$"#)
+    private static let hourUnit = #"h(?:rs?|ours?)?"#
+    private static let minuteUnit = #"m(?:ins?|inutes?)?"#
+    private static let secondUnit = #"s(?:ecs?|econds?)?"#
+    private static let quantity = try! NSRegularExpression(
+        pattern: #"^(\d+(?:\.\d+)?)\s*(\#(secondUnit)|\#(minuteUnit)|\#(hourUnit))?$"#
+    )
+    private static let hoursMinutes = try! NSRegularExpression(
+        pattern: #"^(\d+)\s*\#(hourUnit)\s*(\d+)\s*(?:\#(minuteUnit))?$"#
+    )
+    private static let durationWithSeconds = try! NSRegularExpression(
+        pattern: #"^(?:(\d+)\s*\#(hourUnit)\s*)?(?:(\d+)\s*\#(minuteUnit)\s*)?(\d+)\s*\#(secondUnit)$"#
+    )
+    private static let endTime = try! NSRegularExpression(pattern: #"^until\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$"#)
 
-    // A partial hour, minute, or meridiem can still become a valid end time.
+    // A 24-hour deadline needs minutes. A 12-hour deadline can end with am or pm.
     private static let partialEndTime = try! NSRegularExpression(
-        pattern: #"^until\s+(?:0|(?:0?[1-9]|1[0-2])(?::[0-5]?|(?::[0-5][0-9])?\s*[ap]?))$"#
+        pattern: #"^until\s+(?:(?:[01]?\d|2[0-3])(?::[0-5]?)?|(?:0?[1-9]|1[0-2])(?::[0-5][0-9])?\s*[ap])$"#
     )
 
     public static func isIncompleteEndTime(_ text: String) -> Bool {
@@ -119,10 +129,22 @@ public struct Countdown: Codable, Equatable {
         } else if let parts = captures(hoursMinutes),
                   let hours = Double(parts[0]), let minutes = Double(parts[1]) {
             seconds = hours * 3600 + minutes * 60
-        } else if let parts = captures(endTime),
-                  let hour = Int(parts[0]), (1...12).contains(hour),
-                  let minute = Int(parts[1].isEmpty ? "0" : parts[1]), minute < 60 {
-            let hour24 = hour % 12 + (parts[2] == "pm" ? 12 : 0)
+        } else if let parts = captures(durationWithSeconds),
+                  let hours = Double(parts[0].isEmpty ? "0" : parts[0]),
+                  let minutes = Double(parts[1].isEmpty ? "0" : parts[1]),
+                  let remainder = Double(parts[2]) {
+            seconds = hours * 3600 + minutes * 60 + remainder
+        } else if let parts = captures(endTime) {
+            guard let hour = Int(parts[0]),
+                  let minute = Int(parts[1].isEmpty ? "0" : parts[1]), minute < 60 else { return nil }
+            let hour24: Int
+            if parts[2].isEmpty {
+                guard !parts[1].isEmpty, (0...23).contains(hour) else { return nil }
+                hour24 = hour
+            } else {
+                guard (1...12).contains(hour) else { return nil }
+                hour24 = hour % 12 + (parts[2] == "pm" ? 12 : 0)
+            }
             guard let end = calendar.nextDate(after: now, matching: DateComponents(hour: hour24, minute: minute, second: 0), matchingPolicy: .nextTime) else { return nil }
             seconds = end.timeIntervalSince(now)
         } else {
