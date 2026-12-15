@@ -70,6 +70,7 @@ final class TimerPanel: NSPanel {
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var benchmarkSuite = "io.github.julhoang.pomo.benchmark." + UUID().uuidString
     lazy var store: TimerStore = {
@@ -250,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panelPresentationDeadline = Date().addingTimeInterval(1)
             previousPanelOrigin = nil
             let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
-                self?.updatePanelPosition()
+                MainActor.assumeIsolated { self?.updatePanelPosition() }
             }
             panelPositionTimer = timer
             RunLoop.main.add(timer, forMode: .common)
@@ -312,7 +313,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             NotificationCenter.default.addObserver(self, selector: #selector(anchorMoved(_:)), name: name, object: nil)
         }
         if awaitingAnchor || launchTrackingDeadline != nil {
-            let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.updatePanelPosition() }
+            let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updatePanelPosition() }
+            }
             timer.tolerance = 0.1
             panelPositionTimer = timer
             RunLoop.main.add(timer, forMode: .common)
@@ -367,8 +370,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             window.animator().alphaValue = visible ? 1 : 0
         } completionHandler: { [weak self, weak window] in
-            guard let self, let window, self.visibilityVersions[key] == version else { return }
-            if !visible { window.orderOut(nil); window.alphaValue = 1; window.contentView = nil }
+            Task { @MainActor in
+                guard let self, let window, self.visibilityVersions[key] == version else { return }
+                if !visible { window.orderOut(nil); window.alphaValue = 1; window.contentView = nil }
+            }
         }
     }
 
@@ -579,7 +584,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard notification.object as? NSWindow === floatingPanel else { return }
         positionSave?.invalidate()
         let timer = Timer(timeInterval: 0.25, repeats: false) { [weak self] _ in
-            self?.saveFloatingPosition()
+            MainActor.assumeIsolated { self?.saveFloatingPosition() }
         }
         positionSave = timer
         RunLoop.main.add(timer, forMode: .common)

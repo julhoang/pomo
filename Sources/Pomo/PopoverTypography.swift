@@ -3,6 +3,7 @@ import CoreText
 import SwiftUI
 
 /// The reference's bundled Inter font, registered only for this process.
+@MainActor
 enum PopoverTypography {
     private static let registered: Void = {
         let url = Bundle.main.url(forResource: "Inter", withExtension: "woff2", subdirectory: "Fonts")

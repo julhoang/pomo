@@ -4,6 +4,7 @@ import QuartzCore
 import TimerCore
 
 /// Deterministic snapshots of the actual production views, without editing user preferences.
+@MainActor
 enum VisualValidation {
     static func render(to directory: String) {
         do {

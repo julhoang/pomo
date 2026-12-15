@@ -21,9 +21,10 @@ enum AlarmSound: String, CaseIterable {
     }
 }
 
+@MainActor
 final class TimerStore: ObservableObject {
     static let floatingFontSizeRange = 20.0...72.0
-    static let defaultFloatingFontSize = 20.0
+    nonisolated static let defaultFloatingFontSize = 20.0
     private static let defaultSoundDuration = 10.0
     private static let defaultAutoStopDelay = 30.0
     static let completionDelayRange = 1.0...300.0
@@ -87,11 +88,11 @@ final class TimerStore: ObservableObject {
     private let defaults: UserDefaults
     private let automaticallyTicks: Bool
     private let soundPlaybackEnabled: Bool
-    private var ticker: Timer?
+    private var ticker: MainRunLoopTimer?
     private var previewSound: NSSound?
     private var alarm: NSSound?
-    private var alarmTimer: Timer?
-    private var completionTimer: Timer?
+    private var alarmTimer: MainRunLoopTimer?
+    private var completionTimer: MainRunLoopTimer?
     private var lastSavedPhase: Countdown.Phase?
 
     init(defaults: UserDefaults = .standard, restore: Bool = true, soundPlaybackEnabled: Bool = true) {
@@ -274,29 +275,20 @@ final class TimerStore: ObservableObject {
     }
 
     private func updateTicker() {
-        ticker?.invalidate()
         ticker = nil
         guard automaticallyTicks, phase == .running, let deadline = countdown.deadline else { return }
         // Refresh at the next displayed second, using the deadline for accuracy
         // after sleep or delayed callbacks. Idle and paused timers need no wakeups.
         let remaining = max(0, deadline.timeIntervalSinceNow)
         let fireDate = deadline.addingTimeInterval(-max(0, ceil(remaining) - 1))
-        let timer = Timer(fire: fireDate, interval: 0, repeats: false) { [weak self] _ in
+        ticker = MainRunLoopTimer(fire: fireDate, tolerance: fireDate == deadline ? 0 : 0.05) { [weak self] in
             guard let self else { return }
             self.tick()
             if self.phase == .running { self.updateTicker() }
         }
-        timer.tolerance = fireDate == deadline ? 0 : 0.05
-        ticker = timer
-        RunLoop.main.add(timer, forMode: .common)
     }
 
-    deinit {
-        previewSound?.stop()
-        ticker?.invalidate()
-        alarmTimer?.invalidate()
-        completionTimer?.invalidate()
-    }
+    deinit { previewSound?.stop() }
 
     func handleRestoredCompletion() {
         guard phase == .finished else { return }
@@ -327,7 +319,6 @@ final class TimerStore: ObservableObject {
     /// Reconcile both deadlines after settings changes, wake, or a delayed callback.
     func updateCompletion(at now: Date = Date()) {
         guard phase == .finished, let start = completionStartedAt else { return }
-        completionTimer?.invalidate()
         completionTimer = nil
         if autoStop, now >= start.addingTimeInterval(autoStopDelay) {
             cancel()
@@ -340,9 +331,9 @@ final class TimerStore: ObservableObject {
         if autoStop { deadlines.append(start.addingTimeInterval(autoStopDelay)) }
         if shouldSound && autoMute { deadlines.append(start.addingTimeInterval(soundDuration)) }
         if let next = deadlines.filter({ $0 > now }).min() {
-            let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in self?.updateCompletion() }
-            completionTimer = timer
-            RunLoop.main.add(timer, forMode: .common)
+            completionTimer = MainRunLoopTimer(fire: next) { [weak self] in
+                self?.updateCompletion()
+            }
         }
     }
 
@@ -369,13 +360,11 @@ final class TimerStore: ObservableObject {
         }
         isAlarmPlaying = true
         ring()
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+        alarmTimer = MainRunLoopTimer(fire: Date().addingTimeInterval(2), interval: 2) { [weak self] in
             guard let self else { return }
             self.updateCompletion()
             if self.isAlarmPlaying { self.ring() }
         }
-        alarmTimer = timer
-        RunLoop.main.add(timer, forMode: .common)
     }
 
     private func ring() {
@@ -383,14 +372,12 @@ final class TimerStore: ObservableObject {
         alarm?.volume = Float(volume); alarm?.play()
     }
     private func stopSound() {
-        alarmTimer?.invalidate()
         alarmTimer = nil
         alarm?.stop()
         alarm = nil
         if isAlarmPlaying { isAlarmPlaying = false }
     }
     private func stopCompletion() {
-        completionTimer?.invalidate()
         completionTimer = nil
         stopSound()
         if completionStartedAt != nil { completionStartedAt = nil }

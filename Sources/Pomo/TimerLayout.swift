@@ -30,6 +30,7 @@ enum TimerLayout {
     }
 
     static let floatingInset: CGFloat = 8
+    @MainActor
     static func floatingSize(for time: String, fontSize: Double = TimerStore.defaultFloatingFontSize, finished: Bool = false) -> CGSize {
         let metrics = FloatingTimerMetrics(fontSize: fontSize)
         let digits = PopoverTypography.countdownWidth(time, fontSize: metrics.fontSize)

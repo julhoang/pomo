@@ -1,6 +1,7 @@
 import AppKit
 
 /// Edit the real duration field and observe native window geometry between frames.
+@MainActor
 enum PanelResizeValidation {
     static func run(panel: TimerPanel) {
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))

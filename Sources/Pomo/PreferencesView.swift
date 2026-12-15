@@ -104,7 +104,7 @@ struct PreferencesView: View {
                         HStack(spacing: SettingsStyle.controlGap) {
                             Text("Silence after").opacity(store.soundEnabled ? 1 : SettingsStyle.disabledOpacity)
                             Spacer(minLength: 8)
-                            SettingsNumberControl(value: Binding(get: { store.soundDuration }, set: store.setSoundDuration),
+                            SettingsNumberControl(value: Binding(get: { store.soundDuration }, set: { store.setSoundDuration($0) }),
                                                   range: TimerStore.completionDelayRange, unit: "s", label: "Sound duration")
                                 .disabled(!store.soundEnabled || !store.autoMute)
                             Toggle("", isOn: $store.autoMute).labelsHidden().accessibilityLabel("Limit sound duration").frame(width: 28)
@@ -114,7 +114,7 @@ struct PreferencesView: View {
                         HStack(spacing: SettingsStyle.controlGap) {
                             Text("Dismiss after")
                             Spacer(minLength: 8)
-                            SettingsNumberControl(value: Binding(get: { store.autoStopDelay }, set: store.setAutoStopDelay),
+                            SettingsNumberControl(value: Binding(get: { store.autoStopDelay }, set: { store.setAutoStopDelay($0) }),
                                                   range: TimerStore.completionDelayRange, unit: "s", label: "Auto-stop delay")
                                 .disabled(!store.autoStop)
                             Toggle("", isOn: $store.autoStop).labelsHidden().accessibilityLabel("Auto stop finished timer").frame(width: 28)
@@ -127,11 +127,11 @@ struct PreferencesView: View {
                         HStack {
                             Text("Font size")
                             Spacer()
-                            SettingsNumberControl(value: Binding(get: { store.floatingFontSize }, set: store.setFloatingFontSize),
+                            SettingsNumberControl(value: Binding(get: { store.floatingFontSize }, set: { store.setFloatingFontSize($0) }),
                                                   range: TimerStore.floatingFontSizeRange, unit: "pt", label: "Floating font size")
                         }.frame(height: SettingsStyle.rowHeight)
                         separator
-                        sliderRow("Opacity", value: Binding(get: { store.floatingOpacity }, set: store.setFloatingOpacity),
+                        sliderRow("Opacity", value: Binding(get: { store.floatingOpacity }, set: { store.setFloatingOpacity($0) }),
                                   range: TimerStore.floatingOpacityRange, label: "Floating display opacity")
                     }
                     section("Menu bar") {

@@ -14,6 +14,6 @@ if !validationMode,
     existing.activate(options: [.activateIgnoringOtherApps])
     exit(0)
 }
-let delegate = AppDelegate()
+let delegate = MainActor.assumeIsolated { AppDelegate() }
 application.delegate = delegate
 application.run()

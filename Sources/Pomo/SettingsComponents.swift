@@ -1,5 +1,6 @@
 import SwiftUI
 
+@MainActor
 enum SettingsStyle {
     static let rowHeight: CGFloat = 32
     static let controlGap: CGFloat = 10

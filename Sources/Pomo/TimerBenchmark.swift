@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 
+@MainActor
 enum TimerBenchmark {
     private static func usage() -> (cpu: Double, wakeups: UInt64, peak: Double) {
         var stats = rusage()

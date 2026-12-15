@@ -3,8 +3,8 @@ import QuartzCore
 import TimerCore
 
 /// Exercise completion policies without playing audio or changing user preferences.
+@MainActor
 enum CompletionValidation {
-    @MainActor
     private static func checkEffects() {
         let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 100, height: 40),
                              styleMask: [.borderless], backing: .buffered, defer: false)
@@ -34,7 +34,7 @@ enum CompletionValidation {
     }
 
     static func run() {
-        MainActor.assumeIsolated { checkEffects() }
+        checkEffects()
         let suite = "app.pomo.completion-checks"
         let defaults = ValidationDefaults.make(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -178,6 +178,7 @@ enum CompletionValidation {
 }
 
 /// Explicit baselines prevent UserDefaults suites from inheriting app preferences.
+@MainActor
 enum ValidationDefaults {
     static func freshStore() -> TimerStore {
         // Ignore app preferences inherited by the validation suite.

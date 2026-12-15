@@ -39,6 +39,8 @@ jobs:
         run: python3 -B Tests/test_performance.py
       - name: Test timer logic
         run: Scripts/test.sh
+      - name: Check strict Swift concurrency
+        run: swift build --disable-sandbox --product Pomo -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
       - name: Build and verify the app
         id: build
         run: Scripts/build-app.sh --no-install
