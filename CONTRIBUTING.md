@@ -20,12 +20,25 @@ dist/Pomo.app/Contents/MacOS/Pomo --smoke
 
 The build stays in `dist`. Smoke checks need a logged-in Mac desktop. To try the app manually, quit any running copy and open `dist/Pomo.app` from Finder.
 
+## Engineering standards
+
+Keep one logical change per commit. Use a short imperative subject with a prefix such as `feat:`, `fix:`, `refactor:`, `perf:`, `test:`, `docs:`, `ci:` or `chore:`. For example, `fix: preserve paused timers across clock changes` explains the behavior a reviewer can verify.
+
+For a new interaction, describe what the user should see and how to test it. For a bug, capture the failure before fixing it. Keep unrelated cleanup separate from behavior changes. The [repository instructions](AGENTS.md#verify-the-change) map each kind of change to local checks.
+
+### Definition of done
+
+- [ ] The change meets the agreed behavior and the diff contains only intended edits.
+- [ ] Relevant checks pass without new warnings. Include regression coverage for fixes or explain how to reproduce a manual check.
+- [ ] For UI changes, check both appearances, keyboard controls and relevant accessibility settings.
+- [ ] For changes to timer state or preferences, verify existing saved data still loads.
+- [ ] For performance-sensitive changes, compare equivalent builds and explain any regressions.
+- [ ] Update the [user guide](USER_GUIDE.md) when controls or behavior change. Record user-facing changes for the next [changelog](CHANGELOG.md) entry.
+
 ## Send a change
 
 - Create a branch from `main` and keep the change focused.
-- Add regression cases for timer behavior in `Tests/TimerCoreChecks/main.swift`.
-- For interface changes, check light and dark appearances and attach screenshots without personal information.
-- Update the [user guide](USER_GUIDE.md) when controls or behavior change.
+- For interface changes, attach light and dark screenshots without personal information.
 - Open a pull request with a short explanation and the checks you ran.
 
 For bugs, include the shortest steps that reproduce the problem. Report security issues [privately](SECURITY.md).
