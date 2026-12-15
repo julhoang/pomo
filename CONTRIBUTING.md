@@ -30,27 +30,34 @@ The build stays in `dist`. Smoke checks need a logged-in Mac desktop. To try the
 
 For bugs, include the shortest steps that reproduce the problem. Report security issues [privately](SECURITY.md).
 
-## Build a disk image
+## Release Pomo
 
-Before publishing a release as Latest, attach both `Pomo.dmg` and `Pomo.dmg.sha256`. The website and installation guides rely on these exact filenames.
+Use the release script from a clean checkout with GitHub CLI authenticated. It checks the latest push run of `ci.yml` for the exact commit at the tip of GitHub's `main`. Missing, pending, canceled or failed checks stop the release. If GitHub is unavailable, retry when it is back.
 
-Run `Scripts/build-dmg.sh --preview v1.0.1` on a Mac to test packaging. The script builds the local Git tag in a temporary directory and checks both Apple Silicon and Intel slices. Local edits are excluded. The ad hoc preview in `dist` is for local testing. For an unnotarized release, verify the tag against GitHub, test the mounted app, then copy the verified image to `Pomo.dmg`. Generate a fresh SHA-256 file using the new filename. Upload both files with the first-launch warning in the [user guide](USER_GUIDE.md#installation).
+1. Update the version and build number in `Resources/Info.plist`, update the changelog and run the local tests above. Commit and push to main without a tag.
+2. Wait for [CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml) to pass. Run `python3 Scripts/release.py check` to check readiness without changing anything.
+3. Run `python3 Scripts/release.py prepare` for an ad hoc build or use the notarized option below. This checks CI, creates a local annotated tag from the app version, builds both architectures and smoke-tests the mounted image.
+4. Review the files in `dist/vX.Y.Z/` and add `release-notes.md` there. For ad hoc builds include the [first-launch warning](USER_GUIDE.md#installation). Test installation on a clean Mac.
+5. When ready to publish, run `python3 Scripts/release.py publish`. It rechecks CI, the tag and the prepared files, pushes the tag and publishes the release as Latest with `Pomo.dmg`, the identical `Pomo-Website.dmg` and `Pomo.dmg.sha256`.
+
+Use this script for all releases. Publishing directly from GitHub or with raw CLI commands bypasses these checks. The workflow triggered by publication checks the published package size after the fact. Leave existing release tags and downloads intact.
+
+For local packaging tests only, `Scripts/build-dmg.sh --preview v1.0.1` builds an existing local tag without contacting GitHub. This does not prepare a publishable set of files.
 
 ### Notarized release
 
-1. Verify the tag matches the tested commit on GitHub and the app version in `Resources/Info.plist`.
+1. Complete steps 1 and 2 above.
 2. Install a [Developer ID Application certificate](https://developer.apple.com/support/developer-id/) with its private key in Keychain. Find its exact name with `security find-identity -v -p codesigning`.
 3. Run `xcrun notarytool store-credentials Pomo` once and follow the secure prompts. Keep credentials out of the repository.
-4. Set `POMO_SIGN_IDENTITY` to the full certificate name and `POMO_NOTARY_PROFILE` to the Keychain profile name. Run the following from the repository root, substituting the appropriate identity and tag.
+4. Set `POMO_SIGN_IDENTITY` to the full certificate name and `POMO_NOTARY_PROFILE` to the Keychain profile name. Run the following from the repository root, substituting the appropriate identity.
 
 ```sh
 export POMO_SIGN_IDENTITY='Developer ID Application: Example Name (TEAMID)'
 export POMO_NOTARY_PROFILE='Pomo'
-Scripts/build-dmg.sh v1.0.1
-(cd dist && shasum -a 256 -c Pomo.dmg.sha256)
+python3 Scripts/release.py prepare --notarize
 ```
 
-The release build sends the signed app and disk image to Apple for notarization. It staples both tickets and checks Gatekeeper before writing the final disk image. After a successful run, test the drag-to-Applications installation on a clean Mac. Attach only the verified release DMG and its matching checksum to the corresponding GitHub release.
+The release build sends the signed app and disk image to Apple for notarization. It staples both tickets and checks Gatekeeper before writing the final disk image. Continue with steps 4 and 5 above.
 
 ## Performance reports
 
