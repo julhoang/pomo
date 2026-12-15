@@ -6,10 +6,15 @@
 
 ### 🔧 Improvements
 
+### 🐛 Bug fixes
+
+## [1.1.5](https://github.com/julhoang/pomo/releases/tag/v1.1.5)
+
+### 🔧 Improvements
+
+- Website downloads now use `Pomo-app.dmg` and include a matching SHA-256 checksum.
 - Open the User Guide from the website to learn timer controls, settings, and keyboard shortcuts.
 - Find first-launch instructions in the website’s User Guide and the README.
-
-### 🐛 Bug fixes
 
 ## [1.1.4](https://github.com/julhoang/pomo/releases/tag/v1.1.4)
 
