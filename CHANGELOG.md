@@ -6,6 +6,8 @@
 
 ### 🔧 Improvements
 
+- The website and README now explain how to allow Pomo to open the first time you install it.
+
 ### 🐛 Bug fixes
 
 ## [1.1.4](https://github.com/julhoang/pomo/releases/tag/v1.1.4)

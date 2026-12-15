@@ -1,34 +1,54 @@
 <h1 align="center">Pomo</h1>
 
 <p align="center">
+
   Start a timer from your Mac’s menu bar and keep the countdown in sight.
+
 </p>
 
 <p align="center">
+
   <img src=".github/images/main-menu.png" width="320" align="middle" alt="Pomo timer with 4 minutes and 32 seconds left and controls to pause, restart, or cancel">
-  &nbsp; &nbsp;
+
+  &amp;nbsp; &amp;nbsp;
+
   <img src=".github/images/floating-panel.png" width="98" align="middle" alt="Floating countdown showing 04:32">
+
 </p>
 
 <p align="center">
+
   <a href="https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg"><strong>Download for Mac</strong></a> ·
   <a href="#install">Install</a> ·
   <a href="#start-a-timer">Start a timer</a> ·
   <a href="USER_GUIDE.md#keyboard-shortcuts">Keyboard shortcuts</a> ·
   <a href="USER_GUIDE.md">User guide</a>
+
 </p>
 
 ## Install
 
 Pomo runs on **macOS 13 or later** on Apple Silicon and Intel Macs.
 
-1. [Download and open `Pomo.dmg`](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg).
-2. Drag **Pomo** into **Applications**.
-3. Open **Pomo** from Applications. Look for its clock icon in the menu bar.
+1. Click [**Download for Mac**](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg). In Finder, open **Downloads** and double-click **Pomo.dmg**.
+2. In the window that opens, drag **Pomo** onto the **Applications** folder.
+3. In Finder, click **Applications** in the sidebar and double-click **Pomo**.
 
-**If macOS blocks Pomo on first launch:** The GitHub build lacks Apple notarization, so macOS can show a warning that it can’t verify the developer or check the app for malicious software. If you trust the GitHub download, open **System Settings → Privacy & Security**, click **Open Anyway**, and confirm. If macOS reports damage or malware, leave the app closed. [Apple’s first-launch guide](https://support.apple.com/en-us/102445)
+Look for Pomo’s timer icon in the menu bar at the top of your screen. If you see it, you’re ready to start a timer.
 
-<details>
+### If your Mac won’t open Pomo
+
+If your Mac says it can’t verify the developer or check Pomo for malicious software, this warning is expected because Pomo isn’t signed by Apple. Allow it to open by following these steps.
+
+1. Close the warning by clicking **Done**. Keep Pomo in Applications.
+2. Open **Settings**, then choose **System Settings**.
+3. Click **Privacy & Security** in the sidebar. Scroll down to **Security** on the right.
+4. Find the message about **Pomo** and click **Open Anyway**. If you see **Open** first, click it, then choose **Open Anyway**.
+5. Enter the password you use to sign in to your Mac if asked. Confirm that you want to open Pomo.
+
+**Can’t find the button?** It appears for about an hour after you try to open Pomo. Double-click Pomo in Applications again, close the warning and return to **Privacy & Security**.
+
+<details class="orca-details">
 <summary>Optional: verify your download</summary>
 
 Save [the SHA-256 checksum](https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg.sha256) next to `Pomo.dmg`. In Terminal, run the following command from that folder. If the check fails, discard the download.
@@ -47,20 +67,21 @@ shasum -a 256 -c Pomo.dmg.sha256
 
 Pomo shows when the timer will end before you start it.
 
-<details>
+<details class="orca-details">
 <summary>Supported timer formats</summary>
 
-| Format | What to type | What it means |
-| --- | --- | --- |
-| Plain minutes | `25`, `1.5` | 25 minutes or 1 minute 30 seconds |
-| One unit | `25s`, `5m`, `2h`, `1.5 hours` | 25 seconds, 5 minutes, 2 hours, or 1 hour 30 minutes |
-| Hours and minutes | `1h30`, `1h30m`, `1 hour 30 minutes` | 1 hour 30 minutes |
-| Minutes and seconds | `1m30s`, `1 min 30 sec` | 1 minute 30 seconds |
-| Hours and seconds | `1h5s` | 1 hour 5 seconds |
-| Hours, minutes, and seconds | `1h30m15s`, `1 hour 30 minutes 15 seconds` | 1 hour 30 minutes 15 seconds |
-| Colon duration | `04:32`, `1:30:00` | 4 minutes 32 seconds or 1 hour 30 minutes |
-| 12-hour deadline | `until 3pm`, `until 3:30 pm` | The next 3:00 p.m. or 3:30 p.m. |
-| 24-hour deadline | `until 15:30`, `until 00:00` | The next 3:30 p.m. or midnight |
+| Format                      | What to type                               | What it means                                        |
+| --------------------------- | ------------------------------------------ | ---------------------------------------------------- |
+| Plain minutes               | `25`, `1.5`                                | 25 minutes or 1 minute 30 seconds                    |
+| One unit                    | `25s`, `5m`, `2h`, `1.5 hours`             | 25 seconds, 5 minutes, 2 hours, or 1 hour 30 minutes |
+| Hours and minutes           | `1h30`, `1h30m`, `1 hour 30 minutes`       | 1 hour 30 minutes                                    |
+| Minutes and seconds         | `1m30s`, `1 min 30 sec`                    | 1 minute 30 seconds                                  |
+| Hours and seconds           | `1h5s`                                     | 1 hour 5 seconds                                     |
+| Hours, minutes, and seconds | `1h30m15s`, `1 hour 30 minutes 15 seconds` | 1 hour 30 minutes 15 seconds                         |
+| Colon duration              | `04:32`, `1:30:00`                         | 4 minutes 32 seconds or 1 hour 30 minutes            |
+| 12-hour deadline            | `until 3pm`, `until 3:30 pm`               | The next 3:00 p.m. or 3:30 p.m.                      |
+| 24-hour deadline            | `until 15:30`, `until 00:00`               | The next 3:30 p.m. or midnight                       |
+
 
 Use `h`, `hr`, `hrs`, `hour`, or `hours` for hours. Minutes accept `m`, `min`, `mins`, `minute`, or `minutes`. Seconds accept `s`, `sec`, `secs`, `second`, or `seconds`.
 
@@ -78,7 +99,7 @@ Pomo works offline and uses no accounts or analytics. You can turn off daily upd
 
 ## Project
 
-[Contributing](CONTRIBUTING.md) · [Performance reports](CONTRIBUTING.md#performance-reports) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · [![CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml/badge.svg)](https://github.com/julhoang/pomo/actions/workflows/ci.yml)
+[Contributing](CONTRIBUTING.md) · [Performance reports](CONTRIBUTING.md#performance-reports) · [Changelog](CHANGELOG.md) · [Report a vulnerability](SECURITY.md) · ![CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml/badge.svg)
 
 ### Build from source
 
