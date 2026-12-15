@@ -158,7 +158,7 @@ struct PreferencesView: View {
                         Toggle("Check GitHub daily for updates", isOn: $updates.automatic)
                             .frame(height: SettingsStyle.rowHeight)
                         separator
-                        UpdateStatusRow(status: updates.status, check: updates.check)
+                        UpdateStatusRow(result: updates.result, request: updates.request, check: updates.check)
                     }
                 }.padding(.horizontal, 20).padding(.bottom, 20).id("settings-bottom")
             }

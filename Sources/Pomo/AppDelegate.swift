@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if CommandLine.arguments.contains("--smoke") {
             let defaults = ValidationDefaults.make("app.pomo.smoke")
-            return TimerStore(defaults: defaults, restore: false)
+            return TimerStore(defaults: defaults, restore: false, automaticallyTicks: false)
         }
         return TimerStore()
     }()

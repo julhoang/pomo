@@ -20,7 +20,7 @@ struct TimerPanelView: View {
     private var hasInput: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var expanded: Bool { !idle || (hasInput && !Countdown.isIncompleteEndTime(draft)) }
     private var showUpdate: Bool {
-        idle && !hasInput && updates.download != nil && updates.dismissed != updates.version
+        idle && !hasInput && updates.panelOffer != nil
     }
     private var size: CGSize {
         var result = TimerLayout.panelSize(expanded: expanded)
@@ -71,12 +71,12 @@ struct TimerPanelView: View {
                 .id(layerPhase)
                 .transition(.popoverSwap(y: idle ? -6 : 6, delay: 0.1, reduced: reduceMotion))
                 .padding(.top, 8)
-            if showUpdate, let url = updates.download {
+            if showUpdate, let offer = updates.panelOffer {
                 HStack {
-                    Text("Pomo \(updates.version) available").lineLimit(1)
+                    Text("Pomo \(offer.version) available").lineLimit(1)
                     Spacer()
-                    Link("Download", destination: url).foregroundColor(.accentColor)
-                    Button { updates.dismissed = updates.version } label: {
+                    Link("Download", destination: offer.download).foregroundColor(.accentColor)
+                    Button { updates.dismissed = offer.version } label: {
                         Image(systemName: "xmark").frame(width: 22, height: 22)
                     }.buttonStyle(.plain).accessibilityLabel("Dismiss this update")
                 }.font(PopoverTypography.font(12, weight: .medium)).frame(height: 32)

@@ -9,6 +9,7 @@ extension AppDelegate {
         setbuf(stdout, nil)
         runSchedulingChecks()
         CompletionValidation.run()
+        UpdateValidation.run()
         let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
         let visible = NSRect(x: 0, y: 0, width: 1440, height: 876)
         precondition(TimerLayout.panelOrigin(anchor: .zero, screen: screen, visible: visible) == nil)
@@ -28,7 +29,7 @@ extension AppDelegate {
         let presetDefaults = ValidationDefaults.make("app.pomo.preset-checks")
         defer { presetDefaults.removePersistentDomain(forName: "app.pomo.preset-checks") }
         presetDefaults.set([7, 12, 30], forKey: "presets")
-        let migrated = TimerStore(defaults: presetDefaults, restore: false)
+        let migrated = TimerStore(defaults: presetDefaults, restore: false, automaticallyTicks: false)
         precondition(migrated.presets == [7, 12, 30, 45])
         migrated.presets[3] = 60
         precondition(migrated.floatingFontSize == TimerStore.defaultFloatingFontSize)
@@ -39,11 +40,11 @@ extension AppDelegate {
         migrated.setFloatingFontSize(.nan)
         precondition(migrated.floatingFontSize == TimerStore.defaultFloatingFontSize)
         migrated.setFloatingFontSize(36)
-        let reloaded = TimerStore(defaults: presetDefaults, restore: false)
+        let reloaded = TimerStore(defaults: presetDefaults, restore: false, automaticallyTicks: false)
         precondition(reloaded.presets == [7, 12, 30, 60])
         precondition(reloaded.floatingFontSize == 36)
         presetDefaults.set(999.0, forKey: "floatingFontSize")
-        precondition(TimerStore(defaults: presetDefaults, restore: false).floatingFontSize == 72)
+        precondition(TimerStore(defaults: presetDefaults, restore: false, automaticallyTicks: false).floatingFontSize == 72)
         reloaded.volume = 0
         reloaded.preset(reloaded.presets[3])
         precondition(reloaded.phase == .running && reloaded.time == "1:00:00")
@@ -52,13 +53,13 @@ extension AppDelegate {
         precondition(relaunched.phase == .idle, "Quitting must clear the running deadline")
         precondition(relaunched.presets == reloaded.presets)
         reloaded.presets = [nil, 12, nil, 60]
-        let optionalPresets = TimerStore(defaults: presetDefaults, restore: false)
+        let optionalPresets = TimerStore(defaults: presetDefaults, restore: false, automaticallyTicks: false)
         precondition(optionalPresets.presets == [nil, 12, nil, 60])
         precondition(optionalPresets.enabledPresets == [12, 60])
         optionalPresets.preset(nil)
         precondition(optionalPresets.phase == .idle)
         optionalPresets.presets = [nil, nil, nil, nil]
-        let emptyPresets = TimerStore(defaults: presetDefaults, restore: false)
+        let emptyPresets = TimerStore(defaults: presetDefaults, restore: false, automaticallyTicks: false)
         precondition(emptyPresets.presets.count == 4 && emptyPresets.enabledPresets.isEmpty)
         emptyPresets.presets = [nil, nil, nil, 45]
         precondition(emptyPresets.enabledPresets == [45])
@@ -320,7 +321,7 @@ extension AppDelegate {
         let suite = "app.pomo.scheduling-checks"
         let defaults = ValidationDefaults.make(suite)
         defer { defaults.removePersistentDomain(forName: suite) }
-        var timer: TimerStore? = TimerStore(defaults: defaults)
+        var timer: TimerStore? = TimerStore(defaults: defaults, restore: false)
         timer!.volume = 0
         var changes = 0
         let observation = timer!.objectWillChange.sink { changes += 1 }
@@ -353,10 +354,13 @@ extension AppDelegate {
         saved.select(60)
         saved.start(at: Date().addingTimeInterval(-59.7))
         defaults.set(try! JSONEncoder().encode(saved), forKey: "countdown")
+        let manual = TimerStore(defaults: defaults, automaticallyTicks: false, soundPlaybackEnabled: false)
+        precondition(manual.phase == .running)
         let restored = TimerStore(defaults: defaults)
         var completions = 0
         restored.onFinish = { completions += 1 }
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        precondition(manual.phase == .running, "Restoring a timer must not force automatic ticks")
         precondition(restored.phase == .finished && completions == 1,
                      "A restored timer must expire at its fractional deadline")
         restored.cancel()

@@ -30,32 +30,38 @@ struct UpdateButtonStyle: ButtonStyle {
 struct UpdateStatusRow: View {
     @Environment(\.colorScheme) private var scheme
     private var colors: PomoPalette { PomoPalette(dark: scheme == .dark) }
-    let status: UpdateChecker.Status
+    let result: UpdateChecker.Result
+    let request: UpdateChecker.Request
     let check: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            if case let .available(version, url) = status {
+            if case let .available(offer) = result {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Pomo \(version) is available")
+                    Text("Pomo \(offer.version) is available")
                         .font(PopoverTypography.font(12, weight: .medium))
-                    Text("Restart required after update")
-                        .font(SettingsStyle.helper)
-                        .foregroundColor(colors.muted)
+                    if request == .failed {
+                        Button("Check failed. Try again", action: check)
+                            .font(SettingsStyle.helper).buttonStyle(.link)
+                    } else {
+                        Text(request == .checking ? "Checking for updates…" : "Restart required after update")
+                            .font(SettingsStyle.helper)
+                            .foregroundColor(colors.muted)
+                    }
                 }
                 Spacer(minLength: 0)
-                Link("Update Now", destination: url)
+                Link("Update Now", destination: offer.download)
                     .buttonStyle(UpdateButtonStyle(primary: true))
                     .help("Download the Pomo disk image from GitHub to install manually.")
             } else {
-                if status == .checking {
+                if request == .checking {
                     ProgressView().controlSize(.small).accessibilityHidden(true)
                 }
-                Text(message).foregroundColor(status == .failed ? colors.danger : colors.muted)
+                Text(message).foregroundColor(request == .failed ? colors.danger : colors.muted)
                 Spacer(minLength: 0)
-                Button(status == .failed ? "Try Again" : "Check Now", action: check)
+                Button(request == .failed ? "Try Again" : "Check Now", action: check)
                     .buttonStyle(UpdateButtonStyle())
-                    .disabled(status == .checking)
+                    .disabled(request == .checking)
             }
         }
         .font(PopoverTypography.font(11, weight: .regular))
@@ -63,12 +69,10 @@ struct UpdateStatusRow: View {
     }
 
     private var message: String {
-        switch status {
-        case .unchecked: return "Not checked yet"
+        switch request {
         case .checking: return "Checking for updates…"
-        case .current: return "You’re up to date"
         case .failed: return "Couldn’t check for updates"
-        case .available: return ""
+        case .idle: return result == .current ? "You’re up to date" : "Not checked yet"
         }
     }
 }

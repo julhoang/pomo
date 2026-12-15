@@ -65,7 +65,7 @@ enum CompletionValidation {
         print("PASS damaged preferences and overdue alarm recovery across relaunches")
 
         // Simulate the clock moving back an hour without changing system time.
-        let shifted = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        let shifted = TimerStore(defaults: defaults, restore: false, automaticallyTicks: false, soundPlaybackEnabled: false)
         shifted.startDuration(60, at: Date().addingTimeInterval(3600))
         shifted.adjust(by: -300)
         shifted.primary()
@@ -82,17 +82,17 @@ enum CompletionValidation {
         precondition(shifted.recentDuration == 1 && shifted.countdown.remainingFraction == 1)
         shifted.cancel()
 
-        let saved = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        let saved = TimerStore(defaults: defaults, restore: false, automaticallyTicks: false, soundPlaybackEnabled: false)
         precondition(!saved.autoMute && !saved.autoStop && !saved.contrast)
         defaults.set(true, forKey: "autoMute")
         defaults.set("Unknown", forKey: "alarmSound")
-        let timer = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        let timer = TimerStore(defaults: defaults, restore: false, automaticallyTicks: false, soundPlaybackEnabled: false)
         precondition(timer.alarmSound == .classic)
         for sound in AlarmSound.allCases {
             guard let clip = sound.load() else { preconditionFailure("Missing alarm audio for \(sound)") }
             precondition(clip.duration > 0 && clip.duration < 2)
             timer.alarmSound = sound
-            let reloaded = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+            let reloaded = TimerStore(defaults: defaults, restore: false, automaticallyTicks: false, soundPlaybackEnabled: false)
             precondition(reloaded.alarmSound == sound)
         }
         print("PASS alarm sounds: bundled audio, repeat duration, selection persistence and fallback")
@@ -115,7 +115,7 @@ enum CompletionValidation {
         precondition(timer.floating)
         timer.cancel()
         timer.showFloatingOnStart = false
-        let manual = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        let manual = TimerStore(defaults: defaults, restore: false, automaticallyTicks: false, soundPlaybackEnabled: false)
         precondition(manual.floating && !manual.showFloatingOnStart)
         manual.floating = false
         manual.restart()
@@ -127,7 +127,7 @@ enum CompletionValidation {
         timer.setFloatingOpacity(2); precondition(timer.floatingOpacity == 1)
         timer.setSoundDuration(.nan); precondition(timer.soundDuration == 10)
         timer.setSoundDuration(2); timer.setAutoStopDelay(4); timer.setFloatingOpacity(0.6)
-        let restoredSettings = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        let restoredSettings = TimerStore(defaults: defaults, restore: false, automaticallyTicks: false, soundPlaybackEnabled: false)
         precondition(restoredSettings.soundDuration == 2 && restoredSettings.autoStopDelay == 4 && restoredSettings.floatingOpacity == 0.6)
 
         func finish() {
@@ -186,7 +186,7 @@ enum ValidationDefaults {
             override func object(forKey defaultName: String) -> Any? { nil }
         }
         return TimerStore(defaults: EmptyDefaults(suiteName: "app.pomo.fresh-checks")!,
-                          restore: false, soundPlaybackEnabled: false)
+                          restore: false, automaticallyTicks: false, soundPlaybackEnabled: false)
     }
 
     static func make(_ suite: String) -> UserDefaults {

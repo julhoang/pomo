@@ -10,7 +10,7 @@ enum VisualValidation {
         do {
             try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
             let defaults = ValidationDefaults.make("app.pomo.visual-validation")
-            let store = TimerStore(defaults: defaults, restore: false)
+            let store = TimerStore(defaults: defaults, restore: false, automaticallyTicks: false)
             store.volume = 0
             store.select(3600)
             snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: store.phase != .idle), dark: true, path: directory + "/idle-dark.png")
@@ -51,18 +51,19 @@ enum VisualValidation {
             store.contrast = true
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: true, path: directory + "/preferences-dark.png")
             snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(), dark: false, path: directory + "/preferences-light.png")
-            let updateStates: [UpdateChecker.Status] = [
-                .unchecked, .current, .checking,
-                .available(version: "1.2.0", download: URL(string: "https://github.com/julhoang/pomo")!), .failed
+            let offer = UpdateChecker.Offer(version: "1.2.0", download: URL(string: "https://github.com/julhoang/pomo")!)
+            let updateStates: [(UpdateChecker.Result, UpdateChecker.Request)] = [
+                (.unchecked, .idle), (.current, .idle), (.unchecked, .checking),
+                (.available(offer), .idle), (.unchecked, .failed), (.available(offer), .failed)
             ]
             for dark in [false, true] {
                 let rows = VStack(spacing: 0) {
                     ForEach(updateStates.indices, id: \.self) { index in
-                        UpdateStatusRow(status: updateStates[index], check: {})
+                        UpdateStatusRow(result: updateStates[index].0, request: updateStates[index].1, check: {})
                     }
                 }.padding(.horizontal, 12)
                     .background(dark ? Color(white: 0.16) : Color(white: 0.97))
-                snapshot(rows, size: CGSize(width: TimerLayout.preferencesWidth - 40, height: 210),
+                snapshot(rows, size: CGSize(width: TimerLayout.preferencesWidth - 40, height: 252),
                          dark: dark, path: directory + "/updates-\(dark ? "dark" : "light").png")
             }
             store.loginError = "Allow Pomo in System Settings → General → Login Items."

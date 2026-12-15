@@ -1,25 +1,7 @@
-import AppKit
+import Foundation
 import Combine
 import ServiceManagement
 import TimerCore
-
-enum AlarmSound: String, CaseIterable {
-    case classic = "Classic"
-    case bloom = "Bloom"
-    case drop = "Drop"
-    case wood = "Wood"
-    case crystal = "Crystal"
-    case zen = "Zen"
-    case pulse = "Pulse"
-    case ripple = "Ripple"
-
-    var resourceName: String { self == .classic ? "Alarm" : rawValue }
-
-    func load() -> NSSound? {
-        guard let url = Bundle.main.url(forResource: resourceName, withExtension: self == .classic ? "wav" : "m4a") else { return nil }
-        return NSSound(contentsOf: url, byReference: false)
-    }
-}
 
 @MainActor
 final class TimerStore: ObservableObject {
@@ -43,8 +25,7 @@ final class TimerStore: ObservableObject {
     @Published var volume: Double {
         didSet {
             defaults.set(volume, forKey: "volume")
-            previewSound?.volume = Float(volume)
-            if volume <= 0 { stopVolumePreview() }
+            player.setVolume(volume)
             updateCompletion()
         }
     }
@@ -86,18 +67,18 @@ final class TimerStore: ObservableObject {
     var onFinish: (() -> Void)?
     var onAutoStop: (() -> Void)?
     private let defaults: UserDefaults
-    private let automaticallyTicks: Bool
-    private let soundPlaybackEnabled: Bool
-    private var ticker: MainRunLoopTimer?
-    private var previewSound: NSSound?
-    private var alarm: NSSound?
+    private let snapshots: TimerPersistence
+    private let scheduler: TimerScheduler?
+    private let player: AlarmPlayer
     private var alarmTimer: MainRunLoopTimer?
     private var completionTimer: MainRunLoopTimer?
-    private var lastSavedPhase: Countdown.Phase?
 
-    init(defaults: UserDefaults = .standard, restore: Bool = true, soundPlaybackEnabled: Bool = true) {
+    init(defaults: UserDefaults = .standard, restore: Bool = true,
+         automaticallyTicks: Bool = true, soundPlaybackEnabled: Bool = true) {
         self.defaults = defaults
-        self.soundPlaybackEnabled = soundPlaybackEnabled
+        snapshots = TimerPersistence(defaults: defaults)
+        scheduler = automaticallyTicks ? TimerScheduler() : nil
+        player = AlarmPlayer(enabled: soundPlaybackEnabled)
         alarmSound = defaults.string(forKey: "alarmSound").flatMap(AlarmSound.init(rawValue:)) ?? .classic
         soundEnabled = defaults.object(forKey: "soundEnabled") == nil ? true : defaults.bool(forKey: "soundEnabled")
         soundDuration = Self.bounded(defaults.object(forKey: "soundDuration") as? Double ?? Self.defaultSoundDuration, to: Self.completionDelayRange, fallback: Self.defaultSoundDuration).rounded()
@@ -109,7 +90,6 @@ final class TimerStore: ObservableObject {
         )
         let recent = defaults.double(forKey: "recentDuration")
         recentDuration = recent.isFinite && recent >= 1 && recent <= Countdown.maximumDuration ? recent : 1020
-        automaticallyTicks = restore
         let savedPresets = defaults.array(forKey: "presets") as? [Int] ?? []
         // Keep existing customized slots when upgrading from three presets.
         presets = Self.defaultPresets.indices.map { index in
@@ -122,28 +102,11 @@ final class TimerStore: ObservableObject {
         contrast = defaults.object(forKey: "contrast") as? Bool ?? true
         floating = defaults.object(forKey: "floating") as? Bool ?? true
         showFloatingOnStart = defaults.object(forKey: "showFloatingOnStart") as? Bool ?? true
-        if restore, let data = defaults.data(forKey: "countdown"),
-           let saved = try? JSONDecoder().decode(Countdown.self, from: data),
-           Self.canRestore(saved) {
-            countdown = saved
-            countdown.tick()
-            if saved.phase == .finished, let start = defaults.object(forKey: "completionStartedAt") as? Date,
-               start <= Date() {
-                completionStartedAt = start
-            }
+        if restore, let snapshot = snapshots.load() {
+            countdown = snapshot.countdown
+            completionStartedAt = snapshot.completionStart
         }
-        updateTicker()
-    }
-
-    // Codable verifies field types, but a running snapshot also needs a usable deadline.
-    private static func canRestore(_ timer: Countdown) -> Bool {
-        guard (1...Countdown.maximumDuration).contains(timer.duration),
-              (0...Countdown.maximumDuration).contains(timer.remaining),
-              timer.totalDuration >= 0, timer.totalDuration < Double(Int.max),
-              (timer.phase == .running) == (timer.deadline != nil),
-              (timer.phase == .finished) == (timer.remaining == 0) else { return false }
-        if let deadline = timer.deadline, deadline.timeIntervalSinceNow > Countdown.maximumDuration { return false }
-        return timer.phase == .finished || timer.totalDuration > 0
+        scheduleTick()
     }
 
     private static func bounded(_ value: Double, to range: ClosedRange<Double>, fallback: Double) -> Double {
@@ -200,7 +163,7 @@ final class TimerStore: ObservableObject {
         return time
     }
 
-    func select(_ seconds: Double) { countdown.select(seconds); persist() }
+    func select(_ seconds: Double) { countdown.select(seconds); didTransition() }
     func startDuration(_ seconds: Double, at now: Date = Date()) {
         guard let next = Countdown(runningFor: seconds, at: now) else { return }
         if next.duration != recentDuration && !enabledPresets.contains(where: { Double($0 * 60) == next.duration }) {
@@ -218,7 +181,7 @@ final class TimerStore: ObservableObject {
         stopCompletion()
         countdown = next
         showFloatingIfEnabled()
-        persist()
+        didTransition()
     }
     private func showFloatingIfEnabled() {
         if showFloatingOnStart && !floating { floating = true }
@@ -234,66 +197,58 @@ final class TimerStore: ObservableObject {
         case .finished: cancel(); return
         }
         if previous == .running && phase == .finished { beginCompletion() }
-        persist()
+        didTransition()
     }
     func adjust(by seconds: Double) {
         if phase == .finished && seconds > 0 { startDuration(seconds); return }
         guard phase == .running || phase == .paused else { return }
         countdown.adjust(by: seconds)
         if phase == .finished { beginCompletion() }
-        persist()
+        didTransition()
     }
 
-    func cancel() { stopCompletion(); countdown.cancel(); persist() }
+    func cancel() { stopCompletion(); countdown.cancel(); didTransition() }
     func restart() {
         stopCompletion()
         countdown.restart()
         showFloatingIfEnabled()
-        persist()
+        didTransition()
     }
 
     func tick(at now: Date = Date()) {
         if phase == .finished { updateCompletion(at: now); return }
         guard phase == .running else { return }
-        let previous = phase
         countdown.tick(at: now)
-        if previous == .running && phase == .finished {
+        if phase == .finished {
             beginCompletion()
+            didTransition()
+        } else {
+            scheduleTick()
         }
-        if lastSavedPhase != phase { persist() }
     }
 
     func prepareForQuit() {
         if phase == .running { cancel() }
-        else { persist() }
+        else { saveSnapshot() }
     }
 
-    func persist() {
-        if let data = try? JSONEncoder().encode(countdown) { defaults.set(data, forKey: "countdown") }
-        lastSavedPhase = phase
-        updateTicker()
+    private func didTransition() {
+        scheduleTick()
+        saveSnapshot()
     }
 
-    private func updateTicker() {
-        ticker = nil
-        guard automaticallyTicks, phase == .running, let deadline = countdown.deadline else { return }
-        // Refresh at the next displayed second, using the deadline for accuracy
-        // after sleep or delayed callbacks. Idle and paused timers need no wakeups.
-        let remaining = max(0, deadline.timeIntervalSinceNow)
-        let fireDate = deadline.addingTimeInterval(-max(0, ceil(remaining) - 1))
-        ticker = MainRunLoopTimer(fire: fireDate, tolerance: fireDate == deadline ? 0 : 0.05) { [weak self] in
-            guard let self else { return }
-            self.tick()
-            if self.phase == .running { self.updateTicker() }
-        }
+    private func saveSnapshot() {
+        snapshots.save(countdown, completionStart: completionStartedAt)
     }
 
-    deinit { previewSound?.stop() }
+    private func scheduleTick() {
+        scheduler?.schedule(deadline: countdown.deadline) { [weak self] in self?.tick() }
+    }
 
     func handleRestoredCompletion() {
         guard phase == .finished else { return }
         beginCompletion(restoring: true)
-        if phase == .finished { persist() }
+        if phase == .finished { saveSnapshot() }
     }
 
     func setLogin(_ enabled: Bool) {
@@ -311,7 +266,6 @@ final class TimerStore: ObservableObject {
 
     private func beginCompletion(restoring: Bool = false) {
         if !restoring || completionStartedAt == nil { completionStartedAt = Date() }
-        defaults.set(completionStartedAt, forKey: "completionStartedAt")
         updateCompletion()
         if phase == .finished { onFinish?() }
     }
@@ -338,49 +292,31 @@ final class TimerStore: ObservableObject {
     }
 
     @discardableResult func previewAlarm() -> Bool {
-        guard soundPlaybackEnabled, soundEnabled, volume > 0, !isAlarmPlaying else { return false }
-        stopVolumePreview()
-        previewSound = makeAlarmSound()
-        previewSound?.volume = Float(volume)
-        return previewSound?.play() ?? false
+        guard soundEnabled, volume > 0, !isAlarmPlaying else { return false }
+        return player.playPreview(alarmSound, volume: volume)
     }
 
-    func stopVolumePreview() { previewSound?.stop(); previewSound = nil }
-
-    private func makeAlarmSound() -> NSSound? {
-        alarmSound.load() ?? AlarmSound.classic.load() ?? (NSSound(named: "Glass")?.copy() as? NSSound)
-    }
+    func stopVolumePreview() { player.stopPreview() }
 
     private func startSound() {
-        if isAlarmPlaying { alarm?.volume = Float(volume); return }
-        stopVolumePreview()
-        if soundPlaybackEnabled {
-            alarm = makeAlarmSound()
-            guard alarm != nil else { return }
-        }
+        guard !isAlarmPlaying, player.prepare(alarmSound, volume: volume) else { return }
         isAlarmPlaying = true
-        ring()
+        player.ring()
         alarmTimer = MainRunLoopTimer(fire: Date().addingTimeInterval(2), interval: 2) { [weak self] in
             guard let self else { return }
             self.updateCompletion()
-            if self.isAlarmPlaying { self.ring() }
+            if self.isAlarmPlaying { self.player.ring() }
         }
     }
 
-    private func ring() {
-        guard soundPlaybackEnabled else { return }
-        alarm?.volume = Float(volume); alarm?.play()
-    }
     private func stopSound() {
         alarmTimer = nil
-        alarm?.stop()
-        alarm = nil
+        player.stop()
         if isAlarmPlaying { isAlarmPlaying = false }
     }
     private func stopCompletion() {
         completionTimer = nil
         stopSound()
         if completionStartedAt != nil { completionStartedAt = nil }
-        defaults.removeObject(forKey: "completionStartedAt")
     }
 }
