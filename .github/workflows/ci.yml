@@ -36,23 +36,18 @@ jobs:
           fi
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[sort_by(.published_at) | reverse | .[] | select(.draft == false) | .tag_name as $tag | .assets[] | select(.name | endswith(".dmg")) | {tag: $tag, name, size}]' > dist/performance/packages.json
       - name: Test release checks
-        run: python3 -B Tests/test_release.py
+        run: Scripts/validate.sh release
       - name: Test performance reports
-        run: python3 -B Tests/test_performance.py
+        run: Scripts/validate.sh reports
       - name: Test timer logic
-        run: Scripts/test.sh
+        run: Scripts/validate.sh timer
       - name: Check strict Swift concurrency
-        run: swift build --disable-sandbox --product Pomo -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
+        run: Scripts/validate.sh strict
       - name: Build and verify the app
         id: build
-        run: Scripts/build-app.sh --no-install
+        run: Scripts/validate.sh build
       - name: Check native windows
-        run: |
-          if [[ "$(stat -f %Su /dev/console)" == "$(whoami)" ]]; then
-            dist/Pomo.app/Contents/MacOS/Pomo --smoke
-          else
-            echo "::notice::Skipping native checks because there is no active desktop session."
-          fi
+        run: Scripts/validate.sh smoke
 
       - name: Measure performance and compare with main
         if: "!cancelled() && steps.build.outcome == 'success'"

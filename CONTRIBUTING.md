@@ -10,15 +10,17 @@ Pomo is a small native timer. Please open an issue before starting a large featu
 
 ## Build and test
 
-Fork the repository and clone your fork. On macOS 13 or later, use Apple Command Line Tools with Swift 5.9 or later and Python 3. Run these commands from the project root.
+Fork the repository and clone your fork. On macOS 13 or later, use Apple Command Line Tools with Swift 5.9 or later and Python 3. Run the standard checks from the project root.
 
 ```sh
-Scripts/test.sh
-Scripts/build-app.sh --no-install
-dist/Pomo.app/Contents/MacOS/Pomo --smoke
+Scripts/validate.sh
 ```
 
-The build stays in `dist`. Smoke checks need a logged-in Mac desktop. To try the app manually, quit any running copy and open `dist/Pomo.app` from Finder.
+The command runs the release script tests, performance report tests, timer checks, strict Swift concurrency build, release app build and native smoke checks in order. It stops on the first failure. It builds in `dist/` without installing the app or publishing anything. Without an active Mac desktop for your user, it reports the native checks as skipped.
+
+To repeat one stage, pass its name, for example `Scripts/validate.sh strict`. The stages are `release`, `reports`, `timer`, `strict`, `build` and `smoke`. The smoke stage uses the existing app, so run the build stage first after code changes. CI uses the same stages and runs [performance measurements](#performance-reports) separately.
+
+To try the app manually, quit any running copy and open `dist/Pomo.app` from Finder.
 
 ## Engineering standards
 

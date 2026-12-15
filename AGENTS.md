@@ -22,20 +22,16 @@ For timer changes, consider pauses, deadline boundaries, clock changes and resto
 
 ## Verify the change
 
-Use the relevant checks below from the repository root. The [CI workflow](.github/workflows/ci.yml) defines the build flags and automated checks.
+Run `Scripts/validate.sh` from the repository root for the standard suite. The [CI workflow](.github/workflows/ci.yml) uses the same [validation stages](CONTRIBUTING.md#build-and-test). For focused work, use the relevant checks below.
 
 | Change | Verification |
 | --- | --- |
 | Documentation only | Check links, examples and the diff. |
-| Swift | Run `Scripts/test.sh` and the strict build below. |
-| App integration, windows or controls | Build with `Scripts/build-app.sh --no-install`, then run `dist/Pomo.app/Contents/MacOS/Pomo --smoke` on a logged-in Mac. |
-| Visual changes | Use the same fresh app with `--render "$PWD/dist/validation"`. Inspect affected states in light and dark appearances, reduced effects and relevant size extremes. Check focus, hover and animation in the running app when applicable. |
+| Swift | Run `Scripts/validate.sh timer` and `Scripts/validate.sh strict`. |
+| App integration, windows or controls | Build with `Scripts/validate.sh build`, then run `Scripts/validate.sh smoke` on a logged-in Mac. |
+| Visual changes | After building, run `dist/Pomo.app/Contents/MacOS/Pomo --render "$PWD/dist/validation"`. Inspect affected states in light and dark appearances, reduced effects and relevant size extremes. Check focus, hover and animation in the running app when applicable. |
 | Scheduling, rendering or performance | Compare [before and after measurements](CONTRIBUTING.md#performance-reports) on the same Mac. The hidden-panel benchmark does not measure visible animations. |
-| Release or performance tooling | Run `python3 -B Tests/test_release.py` or `python3 -B Tests/test_performance.py` as applicable. |
-
-```sh
-swift build --disable-sandbox --product Pomo -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
-```
+| Release or performance tooling | Run `Scripts/validate.sh release` or `Scripts/validate.sh reports` as applicable. |
 
 Use isolated validation preferences. Keep builds, renders and reports under `dist/`. Keep local plans in the ignored `docs/` directory. For normal validation, leave the installed app and system settings alone.
 
