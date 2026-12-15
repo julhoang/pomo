@@ -151,13 +151,22 @@ extension AppDelegate {
         floatingPanel.setFrameOrigin(NSPoint(x: bounds.minX + 8, y: bounds.minY + 8))
         store.setFloatingFontSize(72); refresh()
         precondition(bounds.contains(floatingPanel.frame))
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        precondition(positionSave == nil)
+        // AppKit can deliver another move after resizing, restarting the deferred save.
+        let saveDeadline = Date().addingTimeInterval(2)
+        repeat {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        } while positionSave != nil && Date() < saveDeadline
+        if positionSave != nil {
+            print("FAIL floating position save still pending after resize: \(floatingPanel.frame)")
+            preconditionFailure("Floating position save timed out")
+        }
+        print("PASS floating position save completed after resize")
         let savedFrame = floatingPanel.frame
         store.setFloatingFontSize(20); refresh()
         floatingPanel.setFrameOrigin(NSPoint(x: bounds.midX, y: bounds.midY))
         restoreFloatingPosition()
         precondition(floatingPanel.frame.maxX == savedFrame.maxX && floatingPanel.frame.maxY == savedFrame.maxY)
+        print("PASS restored floating position after changing font size")
         // Quit immediately after a drag, then reopen with a larger display.
         floatingPanel.setFrameOrigin(NSPoint(x: bounds.maxX - floatingPanel.frame.width - 8,
                                              y: bounds.maxY - floatingPanel.frame.height - 8))
@@ -170,6 +179,7 @@ extension AppDelegate {
         floatingPanel.setFrame(previousFrame, display: true)
         store.floating = false; refresh()
         precondition(!floatingPanel.isVisible && floatingPanel.contentView == nil)
+        print("PASS floating display edge placement and dismissal")
         // Simulate Control Center replacing its proxy after the first stable frame.
         let display = NSScreen.main!
         func statusWindow(at x: CGFloat) -> NSWindow {
