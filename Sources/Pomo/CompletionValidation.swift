@@ -64,6 +64,24 @@ enum CompletionValidation {
         recovered.cancel()
         print("PASS damaged preferences and overdue alarm recovery across relaunches")
 
+        // Simulate the clock moving back an hour without changing system time.
+        let shifted = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
+        shifted.startDuration(60, at: Date().addingTimeInterval(3600))
+        shifted.adjust(by: -300)
+        shifted.primary()
+        shifted.prepareForQuit()
+        let paused = TimerStore(defaults: defaults, soundPlaybackEnabled: false)
+        precondition(paused.phase == .paused && paused.countdown == shifted.countdown)
+        precondition(paused.countdown.totalDuration >= paused.countdown.remaining)
+        paused.restart()
+        precondition(paused.countdown.remaining == 60)
+        paused.cancel()
+        print("PASS paused timer survives clock rollback, adjustment, quit and relaunch")
+
+        shifted.startDuration(0.25)
+        precondition(shifted.recentDuration == 1 && shifted.countdown.remainingFraction == 1)
+        shifted.cancel()
+
         let saved = TimerStore(defaults: defaults, restore: false, soundPlaybackEnabled: false)
         precondition(!saved.autoMute && !saved.autoStop && !saved.contrast)
         defaults.set(true, forKey: "autoMute")

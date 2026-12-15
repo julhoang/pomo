@@ -22,6 +22,8 @@ public struct Countdown: Codable, Equatable {
     public init?(runningFor seconds: TimeInterval, at now: Date) {
         guard seconds > 0, seconds <= Self.maximumDuration else { return nil }
         duration = ceil(seconds)
+        // Progress uses the precise first interval, including subsecond deadlines.
+        if seconds != duration { adjustedDuration = seconds }
         remaining = seconds
         start(at: now)
     }
@@ -56,7 +58,10 @@ public struct Countdown: Codable, Equatable {
         tick(at: now)
         guard phase == .running || phase == .paused else { return }
         let next = min(Self.maximumDuration, max(0, remaining + seconds))
-        adjustedDuration = totalDuration + (next - remaining)
+        // A backward clock correction can put the deadline farther away than
+        // the original duration. Never carry negative elapsed time into an edit.
+        let elapsed = max(0, totalDuration - remaining)
+        adjustedDuration = elapsed + next
         remaining = next
         if next == 0 {
             phase = .finished
@@ -70,7 +75,12 @@ public struct Countdown: Codable, Equatable {
     public mutating func pause(at now: Date = Date()) {
         guard phase == .running else { return }
         tick(at: now)
-        if phase == .running { phase = .paused; deadline = nil }
+        guard phase == .running else { return }
+        // A paused snapshot must fit the same range as a newly selected timer.
+        remaining = min(remaining, Self.maximumDuration)
+        if remaining > totalDuration { adjustedDuration = remaining }
+        phase = .paused
+        deadline = nil
     }
 
     public mutating func restart(at now: Date = Date()) {

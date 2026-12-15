@@ -690,6 +690,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         precondition(item == nil && statusButton?.window == nil && statusButton?.image?.isTemplate == true)
         store.expanded = false; refresh()
         precondition(statusButton?.title == "" && statusButton?.image?.size.width == 24)
+        precondition(TimerPanelView.duration(0.25) == "1 sec")
         precondition(TimerPanelView.shortDuration(30) == "30s")
         precondition(TimerPanelView.shortDuration(90) == "1m30s")
         precondition(TimerPanelView.shortDuration(1020) == "17m")

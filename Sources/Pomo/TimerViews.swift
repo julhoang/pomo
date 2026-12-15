@@ -351,7 +351,7 @@ struct TimerPanelView: View {
             case .invalidDeadline: return "Cannot parse time - Try until 3pm or until 15:30"
             case .invalidDuration: return "Cannot parse time - Try 25s, 10m or 1h30"
             case .valid(let seconds):
-                return Self.duration(ceil(seconds)) + " · ends " + clock(now.addingTimeInterval(seconds))
+                return Self.duration(seconds) + " · ends " + clock(now.addingTimeInterval(seconds))
             }
         }
         if store.phase == .finished {
@@ -363,7 +363,7 @@ struct TimerPanelView: View {
     }
     private func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
     static func duration(_ seconds: Double) -> String {
-        let value = Int(seconds.rounded()), h = value / 3600, m = value / 60 % 60, s = value % 60
+        let value = Int(ceil(seconds)), h = value / 3600, m = value / 60 % 60, s = value % 60
         var parts: [String] = []
         if h > 0 { parts.append("\(h) hr") }
         if m > 0 { parts.append("\(m) min") }

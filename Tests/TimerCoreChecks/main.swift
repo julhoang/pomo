@@ -90,6 +90,30 @@ check("Progress tracks the adjusted duration through pause, restart and expiry")
     timer.adjust(by: -600, at: now)
     try expect(timer.remainingFraction == 0)
 }
+check("Clock rollback keeps adjusted timers valid through pause and restore") {
+    let earlier = start.addingTimeInterval(-3600)
+    var timer = Countdown(runningFor: 60, at: start)!
+    timer.adjust(by: -300, at: earlier)
+    try expect(timer.remaining == 3360 && timer.totalDuration == 3360, "Invalid total after rollback")
+    try expect(timer.remainingFraction == 1 && timer.deadline == earlier.addingTimeInterval(3360))
+    timer.pause(at: earlier.addingTimeInterval(60))
+    let data = try JSONEncoder().encode(timer)
+    var restored = try JSONDecoder().decode(Countdown.self, from: data)
+    try expect(restored.phase == .paused && restored.remaining == 3300)
+    try expect(restored.remainingFraction == 3300.0 / 3360)
+    restored.start(at: start)
+    restored.tick(at: start.addingTimeInterval(4000))
+    try expect(restored.phase == .finished && restored.finishedAt == start.addingTimeInterval(3300))
+    restored.restart(at: start)
+    try expect(restored.remaining == 60 && restored.totalDuration == 60)
+}
+check("Pausing after a clock rollback respects the seven-day limit") {
+    var timer = Countdown(runningFor: Countdown.maximumDuration, at: start)!
+    timer.pause(at: start.addingTimeInterval(-3600))
+    try expect(timer.phase == .paused && timer.remaining == Countdown.maximumDuration)
+    timer.adjust(by: 300)
+    try expect(timer.totalDuration == Countdown.maximumDuration && timer.remainingFraction == 1)
+}
 check("Time adjustments honor expiry and the seven-day limit") {
     var timer = Countdown()
     timer.select(Countdown.maximumDuration)
@@ -248,6 +272,15 @@ check("Local deadlines retain the exact minute at fractional start times") {
                    "Lost precision at \(interval) seconds")
         var timer = Countdown(runningFor: seconds!, at: now)!
         try expect(timer.deadline == target && timer.duration == ceil(interval))
+        try expect(timer.remainingFraction == 1, "Nonzero initial progress for \(interval) seconds")
+        var paused = timer
+        let midpoint = now.addingTimeInterval(seconds! / 2)
+        paused.pause(at: midpoint)
+        try expect(abs(paused.remainingFraction - 0.5) < 0.000001)
+        paused.adjust(by: 300, at: midpoint)
+        try expect(abs(paused.totalDuration - (seconds! + 300)) < 0.000001)
+        paused.restart(at: midpoint)
+        try expect(paused.totalDuration == ceil(interval) && paused.remainingFraction == 1)
         timer.tick(at: target.addingTimeInterval(-0.001))
         try expect(timer.phase == .running)
         timer.tick(at: target)
