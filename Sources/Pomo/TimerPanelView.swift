@@ -9,8 +9,8 @@ struct TimerPanelView: View {
     var resize: (CGSize) -> Void = { _ in }
     var initialInput: String = ""
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.pomoReduceMotion) private var reduceMotion
+    @Environment(\.pomoReduceTransparency) private var reduceTransparency
     @State private var draft = ""
     @FocusState private var inputFocused: Bool
     @State private var settling = false

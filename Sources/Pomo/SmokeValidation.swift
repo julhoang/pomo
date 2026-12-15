@@ -364,6 +364,17 @@ extension AppDelegate {
         precondition(restored.phase == .finished && completions == 1,
                      "A restored timer must expire at its fractional deadline")
         restored.cancel()
+        let sleeping = TimerStore(defaults: defaults, restore: false, automaticallyTicks: false, soundPlaybackEnabled: false)
+        sleeping.startDuration(10, at: Date().addingTimeInterval(-60))
+        let missedDeadline = sleeping.countdown.deadline
+        var alerts = 0
+        sleeping.onFinish = { alerts += 1 }
+        sleeping.tick()
+        sleeping.tick()
+        precondition(sleeping.phase == .finished && sleeping.countdown.finishedAt == missedDeadline)
+        precondition(alerts == 1 && sleeping.completionStartedAt != nil)
+        sleeping.cancel()
+        print("PASS simulated wake reconciles missed deadline once")
         print("PASS timer scheduling: idle, running, pause, restart, cancel, release and restored expiry")
     }
 }

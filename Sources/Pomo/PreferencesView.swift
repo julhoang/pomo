@@ -15,7 +15,7 @@ struct PreferencesView: View {
 
     @ObservedObject var store: TimerStore
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.pomoReduceTransparency) private var reduceTransparency
     private var dark: Bool { scheme == .dark }
     private var colors: PomoPalette { PomoPalette(dark: dark) }
     private var ink: Color { colors.ink }

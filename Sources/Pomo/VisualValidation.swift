@@ -31,6 +31,18 @@ enum VisualValidation {
             snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: true), dark: false, path: directory + "/finished-light.png")
             snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: true), dark: true, path: directory + "/finished-dark.png")
             snapshot(FloatingTimerView(store: store, showTimer: {}), size: TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: true), dark: false, path: directory + "/floating-finished.png")
+            store.autoStop = true
+            for dark in [false, true] {
+                let appearance = dark ? "dark" : "light"
+                snapshot(TimerPanelView(store: store, preferences: {}), size: TimerLayout.panelSize(expanded: true),
+                         dark: dark, reduced: true, path: directory + "/finished-reduced-\(appearance).png")
+                snapshot(PreferencesView(store: store), size: TimerLayout.preferencesSize(),
+                         dark: dark, reduced: true, path: directory + "/preferences-reduced-\(appearance).png")
+            }
+            snapshot(FloatingTimerView(store: store, showTimer: {}),
+                     size: TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: true),
+                     dark: false, reduced: true, path: directory + "/floating-reduced.png")
+            store.autoStop = false
             for pointSize in [20.0, 72] {
                 store.setFloatingFontSize(pointSize)
                 snapshot(FloatingTimerView(store: store, showTimer: {}), size: TimerLayout.floatingSize(for: store.time, fontSize: pointSize, finished: true), dark: false, path: directory + "/floating-finished-\(Int(pointSize))pt.png")
@@ -132,8 +144,9 @@ enum VisualValidation {
         window.orderOut(nil)
     }
 
-    private static func snapshot<V: View>(_ view: V, size: NSSize, dark: Bool, path: String) {
+    private static func snapshot<V: View>(_ view: V, size: NSSize, dark: Bool, reduced: Bool = false, path: String) {
         let root = view.environment(\.colorScheme, dark ? .dark : .light)
+            .environment(\.previewReducedEffects, reduced)
         let host: NSView
         if view is TimerPanelView {
             host = TimerPanelHostingView(rootView: root)
@@ -152,6 +165,14 @@ enum VisualValidation {
         window.displayIfNeeded()
         CATransaction.flush()
         RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        if reduced {
+            func checkReduced(_ view: NSView) {
+                precondition(!(view is CompletionEffect.EffectView), "Reduced motion must skip animated layers")
+                precondition(!(view is NSVisualEffectView), "Reduced transparency must skip glass")
+                view.subviews.forEach(checkReduced)
+            }
+            checkReduced(host)
+        }
         writePNG(host, path: path)
         window.orderOut(nil)
     }

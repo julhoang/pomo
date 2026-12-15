@@ -4,7 +4,7 @@ struct CompletionGlow: View {
     let colors: PomoPalette
     let start: Date
     var floatingRadius: CGFloat? = nil
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pomoReduceMotion) private var reduceMotion
     var body: some View {
         let radius = floatingRadius ?? 10
         Group {

@@ -1,6 +1,21 @@
 import AppKit
 import SwiftUI
 
+// The render harness can request the accessible variants without changing macOS settings.
+// System accessibility preferences always take precedence.
+private enum ReducedPreviewKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var previewReducedEffects: Bool {
+        get { self[ReducedPreviewKey.self] }
+        set { self[ReducedPreviewKey.self] = newValue }
+    }
+    var pomoReduceMotion: Bool { accessibilityReduceMotion || previewReducedEffects }
+    var pomoReduceTransparency: Bool { accessibilityReduceTransparency || previewReducedEffects }
+}
+
 enum PomoMotion {
     static let floatingResizeDuration = 0.26
     static let panelResizeDuration = 0.26
@@ -32,7 +47,7 @@ extension AnyTransition {
 
 struct PressFeedback: ViewModifier {
     let pressed: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pomoReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
         content
             .opacity(pressed ? 0.7 : 1)

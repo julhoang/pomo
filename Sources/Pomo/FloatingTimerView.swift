@@ -4,7 +4,7 @@ import TimerCore
 struct FloatingTimerView: View {
     @ObservedObject var store: TimerStore
     var showTimer: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pomoReduceMotion) private var reduceMotion
     private var metrics: FloatingTimerMetrics { FloatingTimerMetrics(fontSize: store.floatingFontSize) }
     private var finished: Bool { store.phase == .finished }
     private var size: CGSize { TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: finished) }
