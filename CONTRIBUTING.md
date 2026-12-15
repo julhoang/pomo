@@ -60,6 +60,7 @@ Use the release script from a clean checkout with GitHub CLI authenticated. It c
 3. Run `python3 Scripts/release.py prepare` for an ad hoc build or use the notarized option below. This checks CI, creates a local annotated tag from the app version, builds both architectures and smoke-tests the mounted image.
 4. Review `dist/vX.Y.Z/release-notes.md` alongside the packaged files. Preparation generates notes from the matching changelog entry and adds installation instructions. Repeated preparation preserves manual edits, so check the [first-launch warning](USER_GUIDE.md#installation) matches the signing method. Test installation on a clean Mac.
 5. When ready to publish, run `python3 Scripts/release.py publish`. It rechecks CI, the tag and the prepared files, pushes the tag and publishes the release as Latest with `Pomo.dmg`, the identical `Pomo-Website.dmg` and `Pomo.dmg.sha256`.
+6. Wait for the [post-release checks](#verify-a-published-release) that start automatically after publication. A failed check leaves the release live. Retry verification separately.
 
 Use this script for all releases. Publishing directly from GitHub or with raw CLI commands bypasses these checks. The workflow triggered by publication checks the published package size after the fact. Leave existing release tags and downloads intact.
 
@@ -79,6 +80,22 @@ python3 Scripts/release.py prepare --notarize
 ```
 
 The release build sends the signed app and disk image to Apple for notarization. It staples both tickets and checks Gatekeeper before writing the final disk image. Continue with steps 4 and 5 above.
+
+### Verify a published release
+
+Run these checks on a Mac with the development tools and GitHub CLI authenticated. Use the first command for Latest, the second to require a specific Latest tag, or the third for an older release. Substitute the relevant version.
+
+```sh
+python3 Scripts/release.py verify
+python3 Scripts/release.py verify v1.1.3
+python3 Scripts/release.py verify v1.1.1 --archived
+```
+
+The verifier checks the public website button and feeds GitHub's public release metadata to Pomo's local Swift update parser. It tests whether the previous stable version receives the expected download link and whether the current version avoids a redundant update. Archived checks skip those two steps and use versioned downloads.
+
+Verification downloads all three files into a temporary directory. These requests can increase GitHub's download counts. It compares both images with the checksum and available GitHub digests. During publication it also compares the prepared image hash and commit. It mounts the verified image read-only, checks the app identifier, version, signature and both architectures, then ejects it without launching the downloaded app.
+
+The final check waits up to 15 minutes for the release workflow matching the tag and commit. A successful push run does not satisfy it. A failure or timeout exits with a nonzero status. Inspect the reported failure and rerun `verify` with the expected tag. Verification never replaces files, deletes releases or rolls back a tag.
 
 ## Performance reports
 

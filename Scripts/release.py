@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Prepare local Pomo release assets and publish them only after main CI passes."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,8 +10,8 @@ import shutil
 import subprocess
 import sys
 
-REPO = "julhoang/pomo"
-FILES = ("Pomo.dmg", "Pomo-Website.dmg", "Pomo.dmg.sha256")
+from verify_release import FILES, REPO, TAG, api, digest, verify
+
 CHANGELOG = Path("CHANGELOG.md")
 CATEGORIES = ("### ✨ New features", "### 🔧 Improvements", "### 🐛 Bug fixes")
 UNRELEASED = "# Changelog\n\n## Unreleased\n\n"
@@ -75,10 +74,6 @@ def output(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def api(path):
-    return json.loads(output("gh", "api", f"repos/{REPO}/{path}"))
-
-
 def require_ci(sha):
     if api("git/ref/heads/main")["object"]["sha"] != sha:
         raise SystemExit("Release commit must match the current GitHub main branch.")
@@ -91,10 +86,6 @@ def require_ci(sha):
     ):
         raise SystemExit(f"CI has not passed for {sha}. See {run['html_url']}")
     print(f"CI passed for {sha} ({run['html_url']})", flush=True)
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def prepare(tag, sha, folder, notarize):
@@ -145,16 +136,26 @@ def publish(tag, sha, folder):
     subprocess.run(["gh", "release", "create", tag, "--repo", REPO, "--verify-tag",
                     "--title", f"Pomo {tag[1:]}", "--notes-file", str(notes), "--latest",
                     *(str(folder / name) for name in FILES)], check=True)
+    return checksum
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["changelog", "check", "prepare", "publish"])
+    parser.add_argument("action", choices=["changelog", "check", "prepare", "publish", "verify"])
+    parser.add_argument("tag", nargs="?", help="Expected Latest tag for verify, e.g. v1.1.3")
+    parser.add_argument("--archived", action="store_true", help="Verify a specific tag independently of Latest")
     parser.add_argument("--notarize", action="store_true", help="Sign and notarize during preparation")
     args = parser.parse_args()
     if args.notarize and args.action != "prepare":
         parser.error("--notarize only applies to prepare")
     os.chdir(Path(__file__).resolve().parents[1])
+    if args.tag and (args.action != "verify" or not re.fullmatch(TAG, args.tag)):
+        parser.error("Only verify accepts an optional vX.Y.Z tag")
+    if args.archived and not args.tag:
+        parser.error("--archived requires a release tag")
+    if args.action == "verify":
+        verify(args.tag, archived=args.archived)
+        return
     version = plistlib.loads(Path("Resources/Info.plist").read_bytes())["CFBundleShortVersionString"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise SystemExit("Expected a three-part app version.")
@@ -173,7 +174,9 @@ def main():
     if args.action == "prepare":
         prepare(tag, sha, folder, args.notarize)
     else:
-        publish(tag, sha, folder)
+        checksum = publish(tag, sha, folder)
+        print(f"Published {tag}. If verification fails, retry with python3 Scripts/release.py verify {tag}.", flush=True)
+        verify(tag, sha, checksum)
 
 
 if __name__ == "__main__":

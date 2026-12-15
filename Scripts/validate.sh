@@ -8,7 +8,7 @@ summary="All validation checks passed."
 validate_stage() {
     echo "==> $1"
     case "$1" in
-        release) python3 -B Tests/test_release.py ;;
+        release) python3 -B -m unittest discover -b -s Tests -p "test_*release.py" ;;
         reports) python3 -B Tests/test_performance.py ;;
         timer) Scripts/test.sh ;;
         strict) swift build --disable-sandbox --product Pomo -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors ;;

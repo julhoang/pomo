@@ -41,3 +41,4 @@ Use isolated validation preferences. Keep builds, renders and reports under `dis
 - Include user-facing changes in [Unreleased](CHANGELOG.md#unreleased) in the same commit. Follow the [changelog workflow](CONTRIBUTING.md#changelog) before the version commit.
 - Treat committing, pushing, preparing a release and publishing as separate actions. Follow the user's requested scope.
 - Follow [Release Pomo](CONTRIBUTING.md#release-pomo) for every release. Push the version commit to `main` without a tag. Wait for CI on that exact commit before using `Scripts/release.py` to prepare or publish. Never move published tags or replace published assets.
+- Report publication and [post-release verification](CONTRIBUTING.md#verify-a-published-release) separately. If a published release fails verification, retry with `python3 Scripts/release.py verify vX.Y.Z` using the actual tag. Do not republish.
