@@ -28,6 +28,13 @@ final class TimerStore: ObservableObject {
     private static let defaultAutoStopDelay = 30.0
     static let completionDelayRange = 1.0...300.0
     static let floatingOpacityRange = 0.25...1.0
+    static let maximumPresetMinutes = Int(Countdown.maximumDuration / 60)
+
+    static func normalizedPreset(_ minutes: Int?) -> Int? {
+        guard let minutes, minutes > 0 else { return nil }
+        return min(minutes, maximumPresetMinutes)
+    }
+
     static let defaultPresets = [5, 10, 25, 45]
     @Published private(set) var countdown = Countdown()
     // Zero encodes an unused slot in UserDefaults, which cannot store nil array elements.
@@ -106,7 +113,7 @@ final class TimerStore: ObservableObject {
         // Keep existing customized slots when upgrading from three presets.
         presets = Self.defaultPresets.indices.map { index in
             let minutes = index < savedPresets.count ? savedPresets[index] : Self.defaultPresets[index]
-            return minutes > 0 ? min(10080, minutes) : nil
+            return Self.normalizedPreset(minutes)
         }
         volume = Self.bounded(defaults.object(forKey: "volume") as? Double ?? 0.5, to: 0...1, fallback: 0.5)
         autoMute = defaults.object(forKey: "autoMute") as? Bool ?? true
@@ -184,12 +191,8 @@ final class TimerStore: ObservableObject {
     var enabledPresets: [Int] { presets.compactMap { $0 } }
     var time: String { Countdown.formatted(countdown.remaining) }
     var phase: Countdown.Phase { countdown.phase }
-    var minutes: Int { Int(countdown.duration / 60) }
-    var rulerFraction: Double { min(1, countdown.remaining / 7200) }
-    var canEditDuration: Bool { phase == .idle || phase == .paused }
-    var showsPresetControls: Bool { canEditDuration }
     var badgeLabel: String {
-        if canEditDuration, countdown.remaining >= 3600 {
+        if phase == .idle || phase == .paused, countdown.remaining >= 3600 {
             let minutes = Int(ceil(countdown.remaining / 60))
             return "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m"
         }
@@ -206,8 +209,8 @@ final class TimerStore: ObservableObject {
         startNewCountdown(next)
     }
     func preset(_ minutes: Int?) {
-        guard let minutes, minutes > 0,
-              let next = Countdown(runningFor: Double(min(10080, minutes)) * 60, at: Date()) else { return }
+        guard let minutes = Self.normalizedPreset(minutes),
+              let next = Countdown(runningFor: Double(minutes) * 60, at: Date()) else { return }
         startNewCountdown(next)
     }
     private func startNewCountdown(_ next: Countdown) {

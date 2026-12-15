@@ -2,6 +2,12 @@
 
 Pomo is a small native timer. Please open an issue before starting a large feature so we can discuss how it fits the menu bar workflow.
 
+## Where to make changes
+
+- `Sources/TimerCore` owns countdown arithmetic, parsing and release metadata. Keep it independent of AppKit and SwiftUI. Cover changes in `Tests/TimerCoreChecks`.
+- `Sources/Pomo` owns the observable timer store, macOS services and presentation. SwiftUI draws the controls. AppKit manages windows, menus and keyboard events.
+- Use `TimerLayout` for shared dimensions and `PomoMotion` for animation timings. Keep validation preferences isolated from the user's settings.
+
 ## Build and test
 
 Fork the repository and clone your fork. On macOS 13 or later, use Apple Command Line Tools with Swift 5.9 or later and Python 3. Run these commands from the project root.

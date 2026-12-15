@@ -958,11 +958,14 @@ private struct PresetEditor: View {
         guard editing else { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { value = nil }
-        else if let number = Int(text), number >= 0 { value = number == 0 ? nil : min(10080, number) }
+        else if let number = Int(text), number >= 0 { value = TimerStore.normalizedPreset(number) }
         editing = false
     }
     private func arrow(_ name: String, change: Int) -> some View {
-        Button { if editing { commit() }; let number = min(10080, max(0, (value ?? 0) + change)); value = number == 0 ? nil : number } label: {
+        Button {
+            if editing { commit() }
+            value = TimerStore.normalizedPreset((value ?? 0) + change)
+        } label: {
             Image(systemName: name).font(.system(size: 8, weight: .semibold))
                 .frame(width: 23, height: height / 2).contentShape(Rectangle())
         }.buttonStyle(PomoTextButtonStyle()).accessibilityLabel("\(change > 0 ? "Increase" : "Decrease") preset \(index + 1)")
