@@ -41,6 +41,8 @@ jobs:
         run: Scripts/validate.sh reports
       - name: Test timer logic
         run: Scripts/validate.sh timer
+      - name: Test upgrades and saved preferences
+        run: Scripts/validate.sh upgrade
       - name: Check strict Swift concurrency
         run: Scripts/validate.sh strict
       - name: Build and verify the app

@@ -16,11 +16,17 @@ Fork the repository and clone your fork. On macOS 13 or later, use Apple Command
 Scripts/validate.sh
 ```
 
-The command runs the release script tests, performance report tests, timer checks, strict Swift concurrency build, release app build and native smoke checks in order. It stops on the first failure. It builds in `dist/` without installing the app or publishing anything. Without an active Mac desktop for your user, it reports the native checks as skipped.
+The command runs the release script tests, performance report tests, timer checks, upgrade checks, strict Swift concurrency build, release app build and native smoke checks in order. It stops on the first failure. It builds in `dist/` without installing the app or publishing anything. Without an active Mac desktop for your user, it reports the native checks as skipped.
 
-To repeat one stage, pass its name, for example `Scripts/validate.sh strict`. The stages are `release`, `reports`, `timer`, `strict`, `build` and `smoke`. The smoke stage uses the existing app, so run the build stage first after code changes. CI uses the same stages and runs [performance measurements](#performance-reports) separately.
+To repeat one stage, pass its name, for example `Scripts/validate.sh strict`. The stages are `release`, `reports`, `timer`, `upgrade`, `strict`, `build` and `smoke`. The smoke stage uses the existing app, so run the build stage first after code changes. CI uses the same stages and runs [performance measurements](#performance-reports) separately.
 
 To try the app manually, quit any running copy and open `dist/Pomo.app` from Finder.
+
+### Upgrade and persistence checks
+
+Run `Scripts/validate.sh upgrade` to test the production timer store across fresh processes with an isolated preferences suite. It uses a saved-data example from the v1.1.1 format, checks paused timers, settings and cached updates, then exercises clean quit, interrupted timers and recovery from damaged data. It runs without a desktop or an installed copy of Pomo.
+
+Keep old examples independent of the current encoder. When changing saved data, add a case in `Tests/UpgradeChecks.swift` for the previous format and check that edits still load on the following launch. A release still needs an installation check on a Mac.
 
 ## Engineering standards
 

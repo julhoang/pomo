@@ -28,6 +28,7 @@ Run `Scripts/validate.sh` from the repository root for the standard suite. The [
 | --- | --- |
 | Documentation only | Check links, examples and the diff. |
 | Swift | Run `Scripts/validate.sh timer` and `Scripts/validate.sh strict`. |
+| Saved timers, preferences or update cache | Run `Scripts/validate.sh upgrade`. Preserve the legacy examples when adding support for a new format. |
 | App integration, windows or controls | Build with `Scripts/validate.sh build`, then run `Scripts/validate.sh smoke` on a logged-in Mac. |
 | Visual changes | After building, run `dist/Pomo.app/Contents/MacOS/Pomo --render "$PWD/dist/validation"`. Inspect affected states in light and dark appearances, reduced effects and relevant size extremes. Check focus, hover and animation in the running app when applicable. |
 | Scheduling, rendering or performance | Compare [before and after measurements](CONTRIBUTING.md#performance-reports) on the same Mac. The hidden-panel benchmark does not measure visible animations. |

@@ -11,6 +11,7 @@ validate_stage() {
         release) python3 -B -m unittest discover -b -s Tests -p "test_*release.py" ;;
         reports) python3 -B Tests/test_performance.py ;;
         timer) Scripts/test.sh ;;
+        upgrade) Scripts/test-upgrade.sh ;;
         strict) swift build --disable-sandbox --product Pomo -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors ;;
         build) Scripts/build-app.sh --no-install ;;
         smoke)
@@ -21,13 +22,13 @@ validate_stage() {
                 echo "SKIP: Native smoke checks need an active Mac desktop for this user."
             fi
             ;;
-        *) echo "Usage: $0 [release|reports|timer|strict|build|smoke]" >&2; exit 2 ;;
+        *) echo "Usage: $0 [release|reports|timer|upgrade|strict|build|smoke]" >&2; exit 2 ;;
     esac
 }
 
 case $# in
     0)
-        for stage in release reports timer strict build smoke; do
+        for stage in release reports timer upgrade strict build smoke; do
             validate_stage "$stage"
         done
         echo "$summary"
