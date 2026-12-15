@@ -18,22 +18,32 @@ enum AlarmSound: String, CaseIterable {
     }
 }
 
+/// Stop playback when the player replaces or releases this sound. Keeping
+/// cleanup here avoids accessing main-actor state from a nonisolated deinit.
+private final class Playback {
+    let sound: NSSound
+
+    init(_ sound: NSSound) { self.sound = sound }
+    deinit { sound.stop() }
+}
+
 /// Owns audio resources. TimerStore decides when the alarm should ring or stop.
 @MainActor
 final class AlarmPlayer {
     private let enabled: Bool
-    private var preview: NSSound?
-    private var alarm: NSSound?
+    private var preview: Playback?
+    private var alarm: Playback?
 
     init(enabled: Bool) { self.enabled = enabled }
 
-    private func load(_ sound: AlarmSound) -> NSSound? {
-        sound.load() ?? AlarmSound.classic.load() ?? (NSSound(named: "Glass")?.copy() as? NSSound)
+    private func load(_ sound: AlarmSound) -> Playback? {
+        let audio = sound.load() ?? AlarmSound.classic.load() ?? (NSSound(named: "Glass")?.copy() as? NSSound)
+        return audio.map(Playback.init)
     }
 
     func setVolume(_ volume: Double) {
-        preview?.volume = Float(volume)
-        alarm?.volume = Float(volume)
+        preview?.sound.volume = Float(volume)
+        alarm?.sound.volume = Float(volume)
         if volume <= 0 { stopPreview() }
     }
 
@@ -42,13 +52,10 @@ final class AlarmPlayer {
         stopPreview()
         preview = load(sound)
         setVolume(volume)
-        return preview?.play() ?? false
+        return preview?.sound.play() ?? false
     }
 
-    func stopPreview() {
-        preview?.stop()
-        preview = nil
-    }
+    func stopPreview() { preview = nil }
 
     func prepare(_ sound: AlarmSound, volume: Double) -> Bool {
         stopPreview()
@@ -59,15 +66,6 @@ final class AlarmPlayer {
         return alarm != nil
     }
 
-    func ring() { alarm?.play() }
-
-    func stop() {
-        alarm?.stop()
-        alarm = nil
-    }
-
-    deinit {
-        preview?.stop()
-        alarm?.stop()
-    }
+    func ring() { alarm?.sound.play() }
+    func stop() { alarm = nil }
 }
