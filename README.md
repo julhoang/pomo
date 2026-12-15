@@ -1,29 +1,21 @@
 <h1 align="center">Pomo</h1>
 
 <p align="center">
-
   Start a timer from your Mac’s menu bar and keep the countdown in sight.
-
 </p>
 
 <p align="center">
-
   <img src=".github/images/main-menu.png" width="320" align="middle" alt="Pomo timer with 4 minutes and 32 seconds left and controls to pause, restart, or cancel">
-
-  &amp;nbsp; &amp;nbsp;
-
+  &nbsp; &nbsp;
   <img src=".github/images/floating-panel.png" width="98" align="middle" alt="Floating countdown showing 04:32">
-
 </p>
 
 <p align="center">
-
   <a href="https://github.com/julhoang/pomo/releases/latest/download/Pomo.dmg"><strong>Download for Mac</strong></a> ·
   <a href="#install">Install</a> ·
   <a href="#start-a-timer">Start a timer</a> ·
   <a href="USER_GUIDE.md#keyboard-shortcuts">Keyboard shortcuts</a> ·
   <a href="USER_GUIDE.md">User guide</a>
-
 </p>
 
 ## Install
