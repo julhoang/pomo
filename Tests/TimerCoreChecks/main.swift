@@ -178,6 +178,22 @@ check("Selection is locked while active and clamps idle durations") {
     timer.select(.nan)
     try expect(timer.duration == Countdown.maximumDuration)
 }
+check("Expanded and compact duration labels") {
+    try expect(DurationText.expanded(0.25) == "1 sec")
+    try expect(DurationText.compact(30) == "30s")
+    try expect(DurationText.compact(90) == "1m30s")
+    try expect(DurationText.compact(1020) == "17m")
+    try expect(DurationText.compact(3600) == "1h")
+    try expect(DurationText.compact(3605) == "1h5s")
+    try expect(DurationText.compact(3661) == "1h1m1s")
+    for (input, expected) in [
+        ("5m", "5 min"), ("30s", "30 sec"), ("1h", "1 hr"),
+        ("1h30", "1 hr 30 min"), ("90m", "1 hr 30 min"), ("1h10m", "1 hr 10 min"),
+        ("1m30s", "1 min 30 sec"), ("1h59s", "1 hr 59 sec"), ("1h30m15s", "1 hr 30 min 15 sec")
+    ] {
+        try expect(Countdown.parse(input).map(DurationText.expanded) == expected, input)
+    }
+}
 check("Duration entry and validation") {
     for (input, output) in [("25", 1500.0), (" 90 ", 5400), ("1:30:00", 5400), ("04:32", 272), ("1.5", 90), ("25s", 25), ("1h30", 5400), ("2 hrs", 7200), ("00:30", 30), ("10080", Countdown.maximumDuration)] {
         try expect(Countdown.parse(input) == output, "Incorrect parsing for \(input)")

@@ -1,3 +1,4 @@
+import TimerCore
 import AppKit
 import SwiftUI
 
@@ -38,7 +39,7 @@ final class FloatingTimerPanel: NSPanel {
         }
         if choices.numberOfItems > 0 { choices.addItem(.separator()) }
         let recent = store.recentDuration
-        add("Recent (\(TimerPanelView.shortDuration(recent)))", to: choices) { store.startDuration(recent) }
+        add("Recent (\(DurationText.compact(recent)))", to: choices) { store.startDuration(recent) }
 
         menu.addItem(.separator())
         add("Show Menu", to: menu, action: timer.showTimer)
