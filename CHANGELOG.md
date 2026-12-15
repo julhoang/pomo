@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.3](https://github.com/julhoang/pomo/releases/tag/v1.1.3)
+
+### 🔧 Improvements
+
+- If an update check fails, you can still download the last version Pomo found or retry the check in Settings.
+
+### 🐛 Bug fixes
+
+- If your Mac’s clock moves backward, pausing or adjusting a timer now preserves its progress, even after you reopen Pomo.
+- Timers set with `until` now start with an empty progress bar, even when the time remaining includes a fraction of a second.
+
 ## [1.1.2](https://github.com/julhoang/pomo/releases/tag/v1.1.2)
 
 ### ✨ New features

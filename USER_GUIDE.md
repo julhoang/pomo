@@ -47,6 +47,8 @@ Pomo checks GitHub for new releases at launch and then once a day while open, sk
 
 When a newer version is available, open the idle timer and choose **Download**. Dismissing the notice hides it for that version only. In Settings, **Update Now** downloads the same disk image. Once your timer is done, quit Pomo, open the downloaded DMG, drag Pomo into Applications, choose Replace, and reopen Pomo.
 
+If an update check fails, Pomo keeps the last available update in Settings. Choose **Try again** to check for a newer version or **Update Now** to download the one shown.
+
 ## Keyboard shortcuts
 
 Open **Settings → Shortcuts** to see every shortcut. Click the global shortcut and press Control or Option with a letter or number to change it. You can include Shift or Command. Click × to disable it or Reset to restore the default.
