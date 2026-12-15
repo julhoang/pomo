@@ -21,7 +21,7 @@ extension AppDelegate {
         precondition(TimerLayout.panelOrigin(anchor: NSRect(x: -1000, y: 1778, width: 50, height: 22), screen: otherScreen, visible: otherVisible) == NSPoint(x: -1000, y: 1660))
         func waitForPanel() {
             let timeout = Date().addingTimeInterval(1.3)
-            while !panelPresented && Date() < timeout {
+            while !coordinator.panelPresented && Date() < timeout {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.02))
             }
         }
@@ -76,7 +76,8 @@ extension AppDelegate {
         precondition(TimerStore.normalizedPreset(0) == nil && TimerStore.normalizedPreset(-1) == nil)
         emptyPresets.cancel()
         precondition(store.presets == TimerStore.defaultPresets.map(Optional.some))
-        precondition(item == nil && statusButton?.window == nil && statusButton?.image?.isTemplate == true)
+        let statusButton = status.statusButton
+        precondition(status.item == nil && statusButton?.window == nil && statusButton?.image?.isTemplate == true)
         store.expanded = false; refresh()
         precondition(statusButton?.title == "" && statusButton?.image?.size.width == 24)
         let hiddenSize = floatingPanel.frame.size
@@ -115,7 +116,7 @@ extension AppDelegate {
         precondition(store.phase == .idle)
         store.floating = true; refresh()
         precondition(floatingPanel.isVisible && floatingPanel.contentView != nil)
-        guard let floating = floatingPanel as? FloatingTimerPanel,
+        guard let floating = floatingPanel,
               let menu = floating.makeMenu(),
               let choices = menu.item(withTitle: "Start Timer")?.submenu else {
             preconditionFailure("Missing floating timer menu")
@@ -177,26 +178,31 @@ extension AppDelegate {
         let first = statusWindow(at: display.visibleFrame.minX + 60)
         let replacement = statusWindow(at: display.visibleFrame.minX + 160)
         first.contentView = statusButton
-        showLaunchPanel()
+        coordinator.showLaunchPanel()
         waitForPanel()
-        precondition(panelPresented && panel.frame.minX == first.frame.minX)
+        precondition(coordinator.panelPresented && panel.frame.minX == first.frame.minX)
         first.contentView = nil
         replacement.contentView = statusButton
         RunLoop.main.run(until: Date().addingTimeInterval(0.8))
-        precondition(panel.frame.minX == replacement.frame.minX && panel.frame.origin == statusPanelOrigin)
+        precondition(panel.frame.minX == replacement.frame.minX && panel.frame.origin == coordinator.statusPanelOrigin)
         hidePanel(animated: false)
         replacement.contentView = nil
-        precondition(panelPositionTimer == nil)
+        precondition(coordinator.panelPositionTimer == nil)
         print("PASS launch dropdown follows the menu bar icon across status window replacement")
         showPanel()
-        precondition(!panelPresented)
+        precondition(!coordinator.panelPresented)
         hidePanel(animated: false)
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        precondition(!panelPresented && panelPositionTimer == nil && globalMonitor == nil)
+        precondition(!coordinator.panelPresented && coordinator.panelPositionTimer == nil && coordinator.globalMonitor == nil)
         showPanel()
         waitForPanel()
-        precondition(panel.isVisible && panel.contentView != nil && globalMonitor != nil)
-        if let origin = statusPanelOrigin { precondition(panel.frame.origin == origin) }
+        precondition(panel.isVisible && panel.contentView != nil && coordinator.globalMonitor != nil)
+        precondition(coordinator.statusPanelOrigin == nil && coordinator.panelPositionTimer != nil)
+        panel.setFrameOrigin(NSPoint(x: -50000, y: -50000))
+        coordinator.screenChanged()
+        RunLoop.main.run(until: Date().addingTimeInterval(2.7))
+        precondition(coordinator.panelPositionTimer == nil, "Stop polling when the anchor stays unavailable")
+        precondition(NSScreen.screens.contains { $0.visibleFrame.contains(panel.frame) })
         precondition(panel.frame.size == TimerLayout.panelSize)
         precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: store.phase == .finished))
         precondition(NSScreen.screens.contains { $0.visibleFrame.contains(panel.frame) })
@@ -250,12 +256,12 @@ extension AppDelegate {
         showPanel(); waitForPanel()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         func pressEscape() {
-            precondition(panelPresented && panelPositionTimer == nil)
+            precondition(coordinator.panelPresented)
             panel.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                 context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
                 isARepeat: false, keyCode: 53)!)
-            precondition(!panelPresented && panel.contentView == nil && globalMonitor == nil)
+            precondition(!coordinator.panelPresented && panel.contentView == nil && coordinator.globalMonitor == nil)
         }
         guard let editor = panel.firstResponder as? NSTextView else { preconditionFailure("Missing field editor") }
         editor.insertText("30s", replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -273,7 +279,7 @@ extension AppDelegate {
         let floatingRight = floatingPanel.frame.maxX
         store.tick(at: Date().addingTimeInterval(61))
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        precondition(store.phase == .finished && !panelPresented && !panel.isVisible)
+        precondition(store.phase == .finished && !coordinator.panelPresented && !panel.isVisible)
         precondition(floatingPanel.isVisible)
         refresh()
         precondition(floatingPanel.frame.size == TimerLayout.floatingSize(for: store.time, fontSize: store.floatingFontSize, finished: true))
@@ -289,13 +295,13 @@ extension AppDelegate {
         store.select(60); store.primary()
         store.tick(at: Date().addingTimeInterval(61))
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        precondition(!panelPresented && !panel.isVisible, "Expiry must not open a hidden panel, even without the floating display")
+        precondition(!coordinator.panelPresented && !panel.isVisible, "Expiry must not open a hidden panel, even without the floating display")
         store.cancel()
         store.primary()
         showPanel(); waitForPanel()
         store.tick(at: Date().addingTimeInterval(61))
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-        precondition(store.phase == .finished && panelPresented && panel.isVisible, "Expiry must keep an already-open panel visible")
+        precondition(store.phase == .finished && coordinator.panelPresented && panel.isVisible, "Expiry must keep an already-open panel visible")
         store.primary()
         showPreferences()
         precondition(preferencesWindow?.isVisible == true)

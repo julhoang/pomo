@@ -11,15 +11,6 @@ struct FloatingTimerView: View {
     private var motion: Animation? {
         reduceMotion ? nil : .timingCurve(0.2, 0.8, 0.2, 1, duration: PomoMotion.floatingResizeDuration)
     }
-    var toggleLabel: String {
-        switch store.phase {
-        case .idle: return "Start timer"
-        case .running: return "Pause timer"
-        case .paused: return "Resume timer"
-        case .finished: return "Stop"
-        }
-    }
-
     var body: some View {
         HStack(spacing: metrics.gap) {
             Text(store.time)
@@ -30,7 +21,7 @@ struct FloatingTimerView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2, perform: showTimer)
                 .onTapGesture { if !finished { store.primary() } }
-                .accessibilityLabel(finished ? "Time is up" : "\(toggleLabel), \(store.time)")
+                .accessibilityLabel(finished ? "Time is up" : "\(store.phase.floatingActionLabel), \(store.time)")
                 .accessibilityAddTraits(finished ? [] : .isButton)
                 .accessibilityAction { if !finished { store.primary() } }
             if finished {
@@ -52,7 +43,7 @@ struct FloatingTimerView: View {
         .animation(motion, value: finished)
         .animation(motion, value: store.floatingFontSize)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: store.phase)
-        .help((finished ? "Click Stop to dismiss." : "Click the time to " + toggleLabel.lowercased() + ".")
+        .help((finished ? "Click Stop to dismiss." : "Click the time to " + store.phase.floatingActionLabel.lowercased() + ".")
               + " Drag to move. Double-click to show the timer. Right-click for controls.")
     }
 
