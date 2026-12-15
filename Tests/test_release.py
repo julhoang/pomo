@@ -126,7 +126,7 @@ class ReleaseTests(unittest.TestCase):
             release.publish(TAG, SHA, folder)
             command = run.call_args.args[0]
             self.assertEqual(command[:4], ["gh", "release", "create", TAG])
-            self.assertEqual(command[-3:], [str(folder / f) for f in release.FILES])
+            self.assertEqual(command[-len(release.FILES):], [str(folder / f) for f in release.FILES])
 
 
 if __name__ == "__main__":

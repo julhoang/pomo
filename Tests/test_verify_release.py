@@ -44,7 +44,20 @@ class VerificationTests(unittest.TestCase):
     def test_wrong_website_link(self):
         with patch.object(checks, "fetch", return_value=b'<a class="download" href="other">'):
             with self.assertRaises(ValueError):
-                checks.website()
+                checks.website(DATA)
+
+    def test_website_link_must_match_an_uploaded_website_asset(self):
+        legacy = dict(DATA, assets=[asset for asset in DATA["assets"] if asset["name"] in checks.LEGACY_FILES])
+        self.assertEqual(checks.release_files(legacy), checks.LEGACY_FILES)
+        for name in (checks.WEBSITE_IMAGE, checks.LEGACY_WEBSITE_IMAGE):
+            html = f'<a class="download" href="{checks.BASE}/latest/download/{name}">'.encode()
+            with patch.object(checks, "fetch", return_value=html):
+                checks.website(DATA)
+                if name == checks.WEBSITE_IMAGE:
+                    with self.assertRaises(ValueError):
+                        checks.website(legacy)
+                else:
+                    checks.website(legacy)
 
     def test_wrong_update_link(self):
         with patch.object(checks, "api", return_value=[]), patch.object(subprocess, "run"), \
@@ -55,15 +68,15 @@ class VerificationTests(unittest.TestCase):
     def test_checksums_and_downloaded_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            app, site, sums = [folder / name for name in checks.FILES]
-            app.write_bytes(b"dmg")
-            site.write_bytes(b"dmg")
-            checksum = checks.digest(app)
-            sums.write_text(f"{checksum}  Pomo.dmg\n")
+            for name in checks.IMAGES:
+                (folder / name).write_bytes(b"dmg")
+            checksum = checks.digest(folder / checks.STANDARD_IMAGE)
+            for name in checks.CHECKSUM_IMAGES:
+                (folder / (name + ".sha256")).write_text(f"{checksum}  {name}\n")
             checks.check_digests(DATA, folder, checksum)
             with self.assertRaises(ValueError):
                 checks.check_digests(DATA, folder, "other")
-            for path in (app, site, sums):
+            for path in (folder / name for name in checks.FILES):
                 original = path.read_bytes()
                 path.write_bytes(b"bad")
                 with self.assertRaises(ValueError):

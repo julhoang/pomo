@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-from verify_release import FILES, REPO, TAG, api, digest, verify
+from verify_release import CHECKSUM_IMAGES, FILES, IMAGES, REPO, TAG, api, digest, verify
 
 CHANGELOG = Path("CHANGELOG.md")
 CATEGORIES = ("### ✨ New features", "### 🔧 Improvements", "### 🐛 Bug fixes")
@@ -103,10 +103,11 @@ def prepare(tag, sha, folder, notarize):
     subprocess.run(["Scripts/build-dmg.sh", *options, tag], check=True)
     image = folder.parent / ("Pomo.dmg" if notarize else f"Pomo-{tag[1:]}-local-preview.dmg")
     folder.mkdir(parents=True, exist_ok=True)
-    for name in FILES[:2]:
+    for name in IMAGES:
         shutil.copyfile(image, folder / name)
     checksum = digest(image)
-    (folder / FILES[2]).write_text(f"{checksum}  Pomo.dmg\n")
+    for name in CHECKSUM_IMAGES:
+        (folder / (name + ".sha256")).write_text(f"{checksum}  {name}\n")
     (folder / "build.json").write_text(json.dumps({"commit": sha, "sha256": checksum}))
     notes_path = folder / "release-notes.md"
     if not notes_path.exists() or notes_path.read_text() == release_notes(changelog, tag, not notarize):
@@ -122,9 +123,9 @@ def publish(tag, sha, folder):
         raise SystemExit("Local tag differs from the tested commit.")
     build = json.loads((folder / "build.json").read_text())
     checksum = build["sha256"]
-    if build["commit"] != sha or any(digest(folder / name) != checksum for name in FILES[:2]):
+    if build["commit"] != sha or any(digest(folder / name) != checksum for name in IMAGES):
         raise SystemExit("Prepared images differ from the tested build.")
-    if (folder / FILES[2]).read_text() != f"{checksum}  Pomo.dmg\n":
+    if any((folder / (name + ".sha256")).read_text() != f"{checksum}  {name}\n" for name in CHECKSUM_IMAGES):
         raise SystemExit("Incorrect checksum file.")
     notes = folder / "release-notes.md"
     if not notes.read_text().strip():

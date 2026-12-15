@@ -10,13 +10,28 @@ import tempfile
 import time
 
 REPO = "julhoang/pomo"
-FILES = ("Pomo.dmg", "Pomo-Website.dmg", "Pomo.dmg.sha256")
+STANDARD_IMAGE = "Pomo.dmg"
+WEBSITE_IMAGE = "Pomo-app.dmg"
+LEGACY_WEBSITE_IMAGE = "Pomo-Website.dmg"
+# Keep the current website live through the first release with the new filename.
+IMAGES = (STANDARD_IMAGE, WEBSITE_IMAGE, LEGACY_WEBSITE_IMAGE)
+CHECKSUM_IMAGES = (STANDARD_IMAGE, WEBSITE_IMAGE)
+FILES = (*IMAGES, *(name + ".sha256" for name in CHECKSUM_IMAGES))
+LEGACY_FILES = (STANDARD_IMAGE, LEGACY_WEBSITE_IMAGE, STANDARD_IMAGE + ".sha256")
+
 BASE = f"https://github.com/{REPO}/releases"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 WEBSITE = "https://pomo.juliahoang.com/"
 TAG = r"v[0-9]+\.[0-9]+\.[0-9]+"
 ERRORS = (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError, plistlib.InvalidFileException)
 
+
+def release_files(data):
+    names = {asset["name"] for asset in data["assets"]}
+    if WEBSITE_IMAGE not in names and WEBSITE_IMAGE + ".sha256" not in names:
+        return LEGACY_FILES
+    required = (STANDARD_IMAGE, WEBSITE_IMAGE, *(name + ".sha256" for name in CHECKSUM_IMAGES))
+    return FILES if LEGACY_WEBSITE_IMAGE in names else required
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -62,10 +77,12 @@ class DownloadLink(HTMLParser):
             self.links.append(attributes.get("href"))
 
 
-def website():
+def website(data):
     page = DownloadLink()
     page.feed(fetch(WEBSITE).decode())
-    require(page.links == [f"{BASE}/latest/download/Pomo-Website.dmg"], "Unexpected website download button")
+    valid_links = {f"{BASE}/latest/download/{asset['name']}" for asset in data["assets"]
+                   if asset["name"] in (WEBSITE_IMAGE, LEGACY_WEBSITE_IMAGE) and asset["state"] == "uploaded"}
+    require(len(page.links) == 1 and page.links[0] in valid_links, "Unexpected website download button")
 
 
 def check_updates(data, folder):
@@ -83,9 +100,9 @@ def check_updates(data, folder):
     fetch(url, "--head", "--output", "/dev/null")
 
 
-def download(data, folder, archived=False):
+def download(data, folder, archived=False, expected_files=None):
     assets = {asset["name"]: asset for asset in data["assets"]}
-    for name in FILES:
+    for name in expected_files or release_files(data):
         asset = assets[name]
         require(asset["state"] == "uploaded", f"{name} is not uploaded")
         route = f"download/{data['tag_name']}" if archived else "latest/download"
@@ -94,15 +111,21 @@ def download(data, folder, archived=False):
 
 
 def check_digests(data, folder, expected):
-    hashes = {name: digest(folder / name) for name in FILES}
+    hashes = {name: digest(folder / name) for name in release_files(data)}
     for asset in data["assets"]:
         name = asset["name"]
         if name in hashes and asset.get("digest"):
             require(asset["digest"] == "sha256:" + hashes[name], f"GitHub digest mismatch for {name}")
     checksum = hashes["Pomo.dmg"]
     require(not expected or checksum == expected, "Downloaded DMG differs from the prepared image")
-    require(hashes["Pomo-Website.dmg"] == checksum, "Website and standard images differ")
-    require((folder / FILES[2]).read_text().strip() == f"{checksum}  Pomo.dmg", "Invalid SHA-256 file")
+    for name in IMAGES:
+        if name in hashes:
+            require(hashes[name] == checksum, f"{name} differs from the standard image")
+    for name in CHECKSUM_IMAGES:
+        checksum_file = name + ".sha256"
+        if checksum_file in hashes:
+            require((folder / checksum_file).read_text().strip() == f"{checksum}  {name}",
+                    f"Invalid {checksum_file}")
 
 
 def inspect_image(folder, tag):
@@ -167,9 +190,9 @@ def verify(tag=None, sha=None, checksum=None, archived=False):
         if archived:
             print("SKIP Website and update discovery follow Latest.")
         else:
-            check("Website download button", website)
+            check("Website download button", lambda: website(data))
             check("In-app update discovery", lambda: check_updates(data, folder))
-        if check("Public downloads", lambda: download(data, folder, archived)) and check(
+        if check("Public downloads", lambda: download(data, folder, archived, FILES if sha else None)) and check(
                 "SHA-256 and matching images", lambda: check_digests(data, folder, checksum)):
             check("App version, signature and both architectures", lambda: inspect_image(folder, tag))
         else:
