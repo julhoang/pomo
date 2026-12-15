@@ -1,0 +1,36 @@
+header, header nav, header .brand {
+  display: flex;
+  align-items: center;
+  line-height: 1.5;
+}
+header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 26px 0;
+}
+header .brand, header .brand:hover {
+  text-decoration: none;
+  gap: 8px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+header nav {
+  gap: 26px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 550;
+}
+header nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 600px) {
+  header { padding: 18px 0 }
+  header nav { gap: 14px }
+}
+@media (max-width: 440px) {
+  header { flex-direction: column }
+  header nav { justify-content: center }
+}

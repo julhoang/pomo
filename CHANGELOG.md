@@ -6,7 +6,8 @@
 
 ### 🔧 Improvements
 
-- The website and README now explain how to allow Pomo to open the first time you install it.
+- Open the User Guide from the website to learn timer controls, settings, and keyboard shortcuts.
+- Find first-launch instructions in the website’s User Guide and the README.
 
 ### 🐛 Bug fixes
 

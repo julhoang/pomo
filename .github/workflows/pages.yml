@@ -6,6 +6,8 @@ on:
     paths:
       - 'site/**'
       - '.github/workflows/pages.yml'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -26,6 +28,19 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+
+      - name: Match download links to the latest published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=$(gh release view --json assets --jq '.assets[].name')
+          if grep -Fxq Pomo-app.dmg <<< "$assets" && grep -Fxq Pomo-app.dmg.sha256 <<< "$assets"; then
+            exit 0
+          fi
+          grep -Fxq Pomo-Website.dmg <<< "$assets"
+          grep -Fxq Pomo.dmg.sha256 <<< "$assets"
+          perl -pi -e 's/Pomo-app[.]dmg[.]sha256/Pomo.dmg.sha256/g; s/Pomo-app[.]dmg/Pomo-Website.dmg/g' site/*.html
+          perl -pi -e 's{shasum -a 256 -c Pomo.dmg.sha256}{sed "s/Pomo[.]dmg/Pomo-Website.dmg/" Pomo.dmg.sha256 | shasum -a 256 -c -}' site/user-guide.html
 
       - uses: actions/configure-pages@v5
 

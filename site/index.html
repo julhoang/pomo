@@ -5,15 +5,14 @@
 <title>Pomo — A menu bar timer for Mac</title>
 <meta name="description" content="Type a duration or deadline and keep the countdown in your Mac’s menu bar. Pomo works offline, with no accounts or tracking.">
 <link rel="icon" href="icon.png">
+<link rel="stylesheet" href="header.css">
 <style>
 * { box-sizing:border-box }
 body { margin:auto; width:min(1080px,92%); background:#fcfbf9; color:#1b1b1b; font:16px/1.5 system-ui,sans-serif; letter-spacing:-.01em }
 body { display:flex; flex-direction:column; min-height:100vh; min-height:100svh }
-header,nav,strong,footer,.download,.bar { display:flex; align-items:center }
+footer,.download,.bar { display:flex; align-items:center }
 .credit { margin-top:auto; text-align:center; padding:12px 0 24px }
-header,footer { justify-content:space-between; padding:26px 0 }
-strong { font-size:22px; letter-spacing:-.025em; gap:8px }
-nav { gap:26px; font-size:14px; font-weight:550 }
+footer { justify-content:space-between; padding:26px 0 }
 a { color:inherit; text-decoration:none }
 a:hover { text-decoration:underline; text-underline-offset:4px }
 main { text-align:center }
@@ -24,12 +23,6 @@ p { margin:auto; font-size:clamp(17px,2vw,21px); color:#575551; text-wrap:balanc
 .download:hover { background:#383838; text-decoration:none }
 small,footer { font-size:13px; color:#65635f }
 small a,footer a { text-decoration:underline; text-underline-offset:3px }
-#install { max-width:640px; margin:48px auto; text-align:left; scroll-margin-top:24px }
-#install p { font-size:16px; text-wrap:wrap; color:inherit }
-#install ol { padding-left:1.5em }
-#install li { margin:8px 0; padding-left:4px }
-#install h3 { margin:28px 0 8px }
-#install a { text-decoration:underline; text-underline-offset:3px }
 figure { margin:44px 0 0; overflow:hidden; border-radius:24px; height:clamp(310px,37vh,440px); background:#eae6df url(hills.svg) center/cover }
 figure { position:relative; container-type:inline-size }
 .bar { display:grid; grid-template-columns:1fr auto; grid-template-rows:32px auto; background:linear-gradient(#ffffff99 32px, transparent 32px); align-items:start }
@@ -51,8 +44,6 @@ figure { position:relative; container-type:inline-size }
 .panel { grid-area:2 / 2; width:min(320px,100cqw - 16px); height:auto; margin:8px 0 0 0; filter:drop-shadow(0 12px 18px #19191630) drop-shadow(0 1px 2px #19191620) }
 @container (max-width:335px) { .panel { margin-left:8px } }
 @media(max-width:600px) {
-  header { padding:18px 0 }
-  nav { gap:14px }
   figure { margin-top:32px; border-radius:18px }
   footer { flex-direction:column; gap:8px }
 }
@@ -105,20 +96,21 @@ button:hover { background:#ffffff26 }
 }
 </style>
 <header>
-  <strong><img src="icon.png" width="38" height="38" alt="">Pomo</strong>
-  <nav>
-    <a href="#demo">Demo</a>
-    <a href="#install">How to install</a>
+  <a class="brand" href="./" aria-current="page"><img src="icon.png" width="38" height="38" alt="">Pomo</a>
+  <nav aria-label="Main navigation">
+    <a href="user-guide.html#install">How to install</a>
+    <a href="user-guide.html">User Guide</a>
+    <a href="https://github.com/julhoang/pomo">GitHub ↗</a>
   </nav>
 </header>
 <main>
   <h1>A timer for your menu bar<span>.</span></h1>
   <p>Type “10m” or “until 3pm” and press Return.<br>Keep the countdown in sight while you work.</p>
-  <a id="download" class="download" href="https://github.com/julhoang/pomo/releases/latest/download/Pomo-Website.dmg">
+  <a id="download" class="download" href="https://github.com/julhoang/pomo/releases/latest/download/Pomo-app.dmg">
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3"/></svg>
     Download for Mac
   </a>
-  <small>macOS 13+ · <a href="#install">How to install and allow Pomo to open</a></small>
+  <small>macOS 13+ · <a href="user-guide.html#install">How to install and allow Pomo to open</a></small>
   <figure id="demo">
     <div class="bar">
       <div class="status" aria-hidden="true">
@@ -167,25 +159,6 @@ button:hover { background:#ffffff26 }
     <figcaption>Type 10m and press Return. The menu bar counts down while you work. Press ⌘F while the menu is open to keep a floating countdown visible after it closes.</figcaption>
   </figure>
   <script src="demo.js"></script>
-  <section id="install">
-    <h2>Install Pomo on your Mac</h2>
-    <ol>
-      <li>Click <a href="#download">Download for Mac</a>. In Finder, open <b>Downloads</b> and double-click <b>Pomo-Website.dmg</b>.</li>
-      <li>In the window that opens, drag <b>Pomo</b> onto the <b>Applications</b> folder.</li>
-      <li>In Finder, click <b>Applications</b> in the sidebar and double-click <b>Pomo</b>.</li>
-    </ol>
-    <p>Look for Pomo’s timer icon in the menu bar at the top of your screen. If you see it, you’re ready to start a timer.</p>
-    <h3>If your Mac won’t open Pomo</h3>
-    <p>If your Mac says it can’t verify the developer or check Pomo for malicious software, this warning is expected because Pomo isn’t signed by Apple. Allow it to open by following these steps.</p>
-    <ol>
-      <li>Close the warning by clicking <b>Done</b>. Keep Pomo in Applications.</li>
-      <li>Open <b>Settings</b>, then choose <b>System Settings</b>.</li>
-      <li>Click <b>Privacy &amp; Security</b> in the sidebar. Scroll down to <b>Security</b> on the right.</li>
-      <li>Find the message about <b>Pomo</b> and click <b>Open Anyway</b>. If you see <b>Open</b> first, click it, then choose <b>Open Anyway</b>.</li>
-      <li>Enter the password you use to sign in to your Mac if asked. Confirm that you want to open Pomo.</li>
-    </ol>
-    <p><b>Can’t find the button?</b> It appears for about an hour after you try to open Pomo. Double-click Pomo in Applications again, close the warning and return to <b>Privacy &amp; Security</b>.</p>
-  </section>
 </main>
 <footer>
   <div>Works offline. No accounts or tracking.</div>

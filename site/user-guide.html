@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pomo user guide</title>
+<meta name="description" content="Learn to start timers, use the floating countdown, customize settings, and install or update Pomo for Mac.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="header.css">
+<style>
+:root{--bg:#fcfbf9;--ink:#1b1b1b;--mut:#575551;--soft:#65635f;--card:#fff;--chip:#fafafa;--line:#0000001a;--accent:#f6412f;--btn:#1b1b1b;--btnt:#fff;--sand:#eae6df;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161513;--ink:#f3f1ed;--mut:#b5b1aa;--soft:#99958e;--card:#1f1e1b;--chip:#262521;--line:#ffffff1f;--btn:#f3f1ed;--btnt:#161513;--sand:#2a2824;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#161513;--ink:#f3f1ed;--mut:#b5b1aa;--soft:#99958e;--card:#1f1e1b;--chip:#262521;--line:#ffffff1f;--btn:#f3f1ed;--btnt:#161513;--sand:#2a2824;color-scheme:dark}
+*{box-sizing:border-box}
+html{background:var(--bg);scroll-padding-top:calc(env(safe-area-inset-top,0px) + 20px)}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:auto;width:min(1080px,92%);background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;letter-spacing:-.01em;min-height:100svh;display:flex;flex-direction:column}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:4px}
+footer{display:flex;align-items:center}
+footer{justify-content:space-between;padding:26px 0}
+.hero{text-align:center}
+h1{font-size:clamp(44px,6vw,80px);letter-spacing:-.033em;line-height:1.04;margin:clamp(24px,5vh,60px) auto 16px;font-weight:600;text-wrap:balance}
+h1 i{font-style:normal;color:var(--accent)}
+.lede{margin:auto;max-width:34em;font-size:clamp(17px,2vw,21px);color:var(--mut);text-wrap:balance}
+.dl{display:flex;width:fit-content;align-items:center;gap:10px;margin:26px auto 10px;padding:14px 23px;background:var(--btn);color:var(--btnt);font-weight:600;border-radius:14px}
+.dl:hover{opacity:.85;text-decoration:none}
+small,footer{font-size:13px;color:var(--soft)}small a,footer a{text-decoration:underline;text-underline-offset:3px}
+.banner{margin:36px 0 0;height:clamp(150px,22vh,230px);border-radius:24px;background:var(--sand) url(hills.svg) center/cover}
+.layout{text-align:left;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px;margin-top:48px;align-items:start}
+.toc{position:sticky;top:calc(env(safe-area-inset-top,0px) + 20px);display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:14px;font-weight:550}
+.toc a{padding:6px 0;color:var(--mut)}.toc a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.toc a.cur{color:var(--ink);text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--accent);text-underline-offset:6px}
+section{margin-bottom:56px}
+h2{font-size:clamp(28px,3.4vw,38px);letter-spacing:-.03em;line-height:1.1;margin:0 0 14px;font-weight:560}
+h3{font-size:18px;margin:26px 0 8px;letter-spacing:-.02em;font-weight:560}
+p{margin:0 0 14px;color:var(--mut);max-width:40em}
+code,kbd{font:550 .86em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--chip);border:1px solid var(--line);border-radius:7px;padding:1px 7px;color:var(--ink);white-space:nowrap}
+kbd{font-family:system-ui,sans-serif;border-radius:20px;padding:2px 11px;font-weight:550}
+b{color:var(--ink);font-weight:540}
+.steps{list-style:none;counter-reset:s;padding:0;margin:0 0 18px;display:grid;gap:10px}
+.steps li{counter-increment:s;display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;color:var(--mut)}
+#install a{text-decoration:underline;text-underline-offset:3px}
+.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--btn);color:var(--btnt);font:650 13px/26px system-ui;text-align:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h3{margin:0 0 6px;font-size:16px}.card p{margin:0;font-size:15px}
+.tip{background:var(--sand);border-radius:16px;padding:16px 20px;margin:18px 0;color:var(--ink);font-size:15px;max-width:42em}
+.tip p{color:inherit;margin:0}
+pre{background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:12px 16px;overflow-x:auto;font:550 13.5px ui-monospace,Menlo,monospace;color:var(--ink)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--card);margin:12px 0 16px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:11px 16px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--mut)}
+tr:last-child td{border-bottom:0}th{font-weight:560;color:var(--ink);background:var(--chip)}
+td:first-child{white-space:nowrap;color:var(--ink)}
+ul{padding-left:20px;color:var(--mut);max-width:42em}li{margin-bottom:8px}
+.cards.two{grid-template-columns:repeat(2,1fr)}@media(max-width:1000px){.cards.two{grid-template-columns:1fr}}
+.stage{position:relative;height:150px;margin:-4px -6px 14px;border-radius:12px;background:var(--sand);overflow:hidden}
+.stage::after{content:"";position:absolute;width:18px;height:18px;left:calc(50% - 2px);top:72px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 1l11 5.5-5 1.6L6 13z' fill='white' stroke='black' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat;filter:drop-shadow(0 1px 2px #0004)}
+.pill{position:absolute;left:calc(50% - 49px);top:54px;width:98px;height:42px;border-radius:14px;background:#000;color:#fff;font:350 20px/42px system-ui;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 6px 18px #0002}
+.pill i{font-style:normal}
+.pill::before{content:"";position:absolute;inset:-3px;border-radius:17px;border:2px solid var(--accent);opacity:0}
+.s-ctx{height:168px}
+.s-ctx .pill{left:8px;top:8px}.s-ctx::after{left:55px;top:26px}
+.s-dbl .pill{left:auto;right:8px;top:auto;bottom:8px}.s-dbl{height:170px}.s-dbl::after{left:calc(100% - 59px);top:138px}
+.mini{position:absolute;right:8px;top:8px;width:calc(100% - 16px);max-width:240px;padding:10px;border-radius:12px;background:#f3f4f8;color:#1b1b1b;font:550 10px system-ui;box-shadow:0 6px 18px #0002,0 0 0 1px #0001;opacity:0}
+.mrow{display:flex;align-items:center;gap:4px;height:36px;padding:0 5px 0 10px;margin-bottom:10px;border-radius:8px;background:#fff;box-shadow:inset 0 0 0 1.5px #1b1b1b}
+.mrow .car{flex:none;width:1.5px;height:13px;background:#2f6fe4}
+.mrow .ph{flex:1;min-width:0;overflow:hidden;white-space:nowrap;color:#6b6b6b;font-weight:400}
+.mrow .ret{flex:none;background:#e8e8ec;border-radius:6px;padding:3px 8px;font-size:11px}
+.mchips{display:flex;gap:4px;align-items:center}
+.mchips span{border:1px solid #0002;border-radius:20px;padding:5px 7px;background:#fafafa}
+.mchips .rec{margin-left:auto;background:#e4e4e8}
+.mchips .dots{border:0;background:none;letter-spacing:1px;padding:0 2px;color:#555;font-size:9px}
+.menu,.sub{position:absolute;padding:4px;border-radius:10px;background:#eef1fb;color:#1b1b1b;font:500 10.5px/18px system-ui;box-shadow:0 6px 18px #0003,0 0 0 1px #0001;opacity:0}
+.menu{left:56px;top:32px;width:124px;transform-origin:top left}
+.sub{left:182px;top:36px;width:84px}
+.menu hr,.sub hr{border:0;border-top:1px solid #0001;margin:3px 4px}
+.menu em{float:right;font-style:normal}
+.menu span,.sub span{display:block;padding:0 8px;border-radius:5px;white-space:nowrap}
+.mini,.menu,.sub{opacity:1}.menu .hl{background:#4b8bf5;color:#fff}
+@media(prefers-reduced-motion:no-preference){
+.s-click::after{animation:cc 5s infinite}
+.s-click .pill i{animation:dim 5s infinite}
+.s-click .pill::before{animation:r2 5s infinite}
+.s-drag .pill,.s-drag::after{animation:dp 5s infinite ease-in-out}
+.s-dbl .pill::before{animation:r2b 5s infinite}
+.s-dbl .mini{animation:mini 5s infinite}
+.s-dbl .car{animation:bl 1s steps(1) infinite}
+.s-ctx .pill::before{animation:r1 5s infinite}
+.s-ctx .menu{animation:menu 5s infinite}
+.s-ctx .menu .hl{animation:hl 5s infinite}
+.s-ctx .sub{animation:sub 5s infinite}
+.s-ctx::after{animation:cur 5s infinite}
+}
+@keyframes cc{0%{transform:translate(64px,46px);opacity:0}8%{opacity:1}22%,92%{transform:none;opacity:1}100%{opacity:0}}
+@keyframes dim{0%,28%{opacity:1}32%,62%{opacity:.4}66%,100%{opacity:1}}
+@keyframes r2{0%,26%{opacity:0;transform:scale(.92)}30%{opacity:.9;transform:none}38%,60%{opacity:0;transform:scale(1.2)}64%{opacity:.9;transform:none}72%,100%{opacity:0;transform:scale(1.2)}}
+@keyframes r2b{0%,14%{opacity:0;transform:scale(.92)}16%{opacity:.9;transform:none}22%{opacity:0;transform:scale(1.2)}24%{opacity:.9;transform:none}30%,100%{opacity:0;transform:scale(1.2)}}
+@keyframes r1{0%,16%{opacity:0;transform:scale(.92)}18%{opacity:.9;transform:none}26%,100%{opacity:0;transform:scale(1.2)}}
+@keyframes dp{0%,16%{transform:none}42%,66%{transform:translate(-36px,-14px)}92%,100%{transform:none}}
+@keyframes mini{0%,34%{opacity:0;transform:translateY(-4px)}40%,84%{opacity:1;transform:none}92%,100%{opacity:0}}
+@keyframes menu{0%,22%{opacity:0;transform:scale(.96)}28%,86%{opacity:1;transform:none}94%,100%{opacity:0}}
+@keyframes hl{0%,38%{background:none;color:#1b1b1b}42%,84%{background:#4b8bf5;color:#fff}88%,100%{background:none;color:#1b1b1b}}
+@keyframes sub{0%,42%{opacity:0;transform:translateX(-4px)}48%,84%{opacity:1;transform:none}92%,100%{opacity:0}}
+@keyframes cur{0%,26%{transform:none}38%,86%{transform:translate(40px,62px)}94%,100%{transform:none}}
+@keyframes bl{50%{opacity:0}}
+@media(max-width:640px){
+.stack table,.stack tbody,.stack tr,.stack td{display:block}
+.stack tr:first-child{display:none}
+.stack tr{padding:12px 16px;border-bottom:1px solid var(--line)}
+.stack tr:last-child{border-bottom:0}
+.stack td{padding:0;border:0}
+.stack td:first-child{white-space:normal;font-weight:560;margin-bottom:6px}
+.stack.fmt td:nth-child(2){display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.stack code{white-space:normal}
+}
+.layout>div{min-width:0}
+p,li,td{overflow-wrap:break-word}
+img,svg{max-width:100%}
+.credit{margin-top:auto;text-align:center;padding:12px 0 24px}
+@media(max-width:800px){
+.layout{grid-template-columns:minmax(0,1fr);gap:28px;margin-top:32px}
+.toc{position:static;padding-bottom:20px;border-bottom:1px solid var(--line)}.cards.two{grid-template-columns:1fr}
+}
+@media(max-width:600px){.banner{border-radius:18px;margin-top:28px}footer{flex-direction:column;gap:8px}}
+@media(max-width:360px){.s-ctx .menu{left:34px}.s-ctx .sub{left:160px}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="icon.png" width="38" height="38" alt="">Pomo</a>
+  <nav aria-label="Main navigation">
+    <a href="#install">How to install</a>
+    <a href="user-guide.html" aria-current="page">User Guide</a>
+    <a href="https://github.com/julhoang/pomo">GitHub ↗</a>
+  </nav>
+</header>
+<main id="top">
+  <div class="hero">
+    <h1>Pomo user guide<i>.</i></h1>
+    <p class="lede">Everything you need to start a timer, keep the countdown in sight, and make Pomo your own.</p>
+    <a class="dl" href="https://github.com/julhoang/pomo/releases/latest/download/Pomo-app.dmg"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v11m-5-5 5 5 5-5M3 14v3h14v-3"/></svg>Download for Mac</a>
+    <small>macOS 13+ · Apple Silicon and Intel · <a href="#install">First launch help</a></small>
+    <div class="banner" aria-hidden="true"></div>
+  </div>
+  <div class="layout">
+    <nav class="toc" aria-label="On this page">
+      <a href="#install">Install</a><a href="#start">Getting started</a><a href="#floating">Floating display</a><a href="#settings">Settings</a><a href="#shortcuts">Shortcuts</a><a href="#updates">Updates</a><a href="#lost">Can’t find the timer?</a>
+    </nav>
+    <div>
+      <section id="install">
+        <h2>Install Pomo on your Mac</h2>
+        <p>Requires <b>macOS 13 or later</b>, on Apple Silicon or Intel.</p>
+        <ol class="steps">
+          <li><span>Click <a href="https://github.com/julhoang/pomo/releases/latest/download/Pomo-app.dmg">Download for Mac</a>. In Finder, open <b>Downloads</b> and double-click <b>Pomo-app.dmg</b>.</span></li>
+          <li><span>In the window that opens, drag <b>Pomo</b> onto the <b>Applications</b> folder.</span></li>
+          <li><span>In Finder, click <b>Applications</b> in the sidebar and double-click <b>Pomo</b>.</span></li>
+        </ol>
+        <p>Look for Pomo’s timer icon in the menu bar at the top of your screen. If you see it, you’re ready to start a timer.</p>
+        <h3>If your Mac won’t open Pomo</h3>
+        <div class="tip">
+          <p>If your Mac says it can’t verify the developer or check Pomo for malicious software, this warning is expected because Pomo isn’t signed by Apple. Allow it to open by following these steps.</p>
+          <ol>
+            <li>Close the warning by clicking <b>Done</b>. Keep Pomo in Applications.</li>
+            <li>Open <b>Settings</b>, then choose <b>System Settings</b>.</li>
+            <li>Click <b>Privacy &amp; Security</b> in the sidebar. Scroll down to <b>Security</b> on the right.</li>
+            <li>Find the message about <b>Pomo</b> and click <b>Open Anyway</b>. If you see <b>Open</b> first, click it, then choose <b>Open Anyway</b>.</li>
+            <li>Enter the password you use to sign in to your Mac if asked. Confirm that you want to open Pomo.</li>
+          </ol>
+          <p><b>Can’t find the button?</b> It appears for about an hour after you try to open Pomo. Double-click Pomo in Applications again, close the warning and return to <b>Privacy &amp; Security</b>.</p>
+        </div>
+        <h3>Verify your download (optional)</h3>
+        <p>Save the <a href="https://github.com/julhoang/pomo/releases/latest/download/Pomo-app.dmg.sha256"><u>SHA-256 checksum</u></a> next to <code>Pomo-app.dmg</code>, then run this in Terminal. Look for <code>OK</code>. If it fails, discard the download.</p>
+        <pre>cd ~/Downloads &amp;&amp; shasum -a 256 -c Pomo-app.dmg.sha256</pre>
+        <p>Developers can build from source with <code>Scripts/build-app.sh</code>. See the <a href="https://github.com/julhoang/pomo/blob/main/README.md#build-from-source"><u>README</u></a>.</p>
+      </section>
+
+      <section id="start">
+        <h2>Getting started</h2>
+        <ol class="steps">
+          <li><span>Click the clock icon in the menu bar, or press <kbd>⌃⌥T</kbd> from any app, to open the timer.</span></li>
+          <li><span>Type a duration like <code>25s</code>, <code>10m</code> or <code>1h30</code>. For a deadline, type <code>until 3pm</code> or <code>until 15:30</code>.</span></li>
+          <li><span>Press <kbd>Return</kbd> or click <b>Start</b>. A preset or the recent-duration pill starts immediately.</span></li>
+        </ol>
+        <p>Pomo previews the duration and end time as you type, and tells you if it’s too short or too long. Press <kbd>Escape</kbd> to close the panel. A running timer keeps counting down in the menu bar.</p>
+        <h3>What you can type</h3>
+        <div class="tbl stack fmt"><table>
+          <tr><th>Format</th><th>Examples</th><th>Means</th></tr>
+          <tr><td>Plain minutes</td><td><code>25</code> <code>1.5</code></td><td>25 minutes, or 1 minute 30 seconds</td></tr>
+          <tr><td>One unit</td><td><code>25s</code> <code>5m</code> <code>2h</code> <code>1.5 hours</code></td><td>Seconds, minutes or hours</td></tr>
+          <tr><td>Hours and minutes</td><td><code>1h30</code> <code>1h30m</code> <code>1 hour 30 minutes</code></td><td>1 hour 30 minutes</td></tr>
+          <tr><td>Minutes and seconds</td><td><code>4m30</code> <code>1m30s</code></td><td>4 min 30 sec, or 1 min 30 sec</td></tr>
+          <tr><td>Hours, minutes, seconds</td><td><code>1h30m15s</code> <code>1h4m30</code></td><td>Any combination of the three</td></tr>
+          <tr><td>Colon duration</td><td><code>04:32</code> <code>1:30:00</code></td><td>4 min 32 sec, or 1 hr 30 min</td></tr>
+          <tr><td>12-hour deadline</td><td><code>until 3pm</code> <code>until 3:30 pm</code></td><td>The next 3:00 or 3:30 p.m.</td></tr>
+          <tr><td>24-hour deadline</td><td><code>until 15:30</code> <code>until 00:00</code></td><td>The next 3:30 p.m., or midnight</td></tr>
+        </table></div>
+        <p>Durations run from one second to seven days. Always add <code>until</code> for a time of day: <code>15:30</code> on its own means 15 minutes 30 seconds.</p>
+        <h3>While it’s running</h3>
+        <ul>
+          <li><b>Pause</b> stops the countdown and <b>Resume</b> continues. A progress bar tracks elapsed time.</li>
+          <li><b>Restart</b> runs the original duration again. <b>Cancel</b> returns to time entry.</li>
+          <li>When time’s up, the alarm can sound and the floating display shows <b>Stop</b>. Click <b>Stop</b> to dismiss, <b>Restart</b> to run it again, or <b>+5 min</b> for five more minutes.</li>
+          <li>If your Mac was asleep when the timer ended, Pomo alerts you when it wakes.</li>
+        </ul>
+      </section>
+
+      <section id="floating">
+        <h2>Floating display</h2>
+        <p>A small always-visible countdown that stays on screen after the menu closes. It’s shown by default on a fresh install.</p>
+        <div class="cards two">
+          <div class="card"><div class="stage s-click" aria-hidden="true"><div class="pill"><i>04:32</i></div></div><h3>Click</h3><p>Start, pause or resume. Paused digits dim, and it expands to show <b>Stop</b> when time’s up.</p></div>
+          <div class="card"><div class="stage s-drag" aria-hidden="true"><div class="pill"><i>04:32</i></div></div><h3>Drag</h3><p>Move it anywhere on your screen.</p></div>
+          <div class="card"><div class="stage s-dbl" aria-hidden="true"><div class="pill"><i>25:00</i></div><div class="mini"><div class="mrow"><span class="car"></span><span class="ph">Type a time, like 25s or 1h30</span><span class="ret">↵</span></div><div class="mchips"><span>5m</span><span>10m</span><span>25m</span><span class="rec">↻ 15m</span><span class="dots">•••</span></div></div></div><h3>Double-click</h3><p>Opens the main timer panel, the same one you get from the menu bar.</p></div>
+          <div class="card"><div class="stage s-ctx" aria-hidden="true"><div class="pill"><i>25:00</i></div><div class="menu"><span>Start 25:00</span><span>Restart</span><hr><span class="hl">Start Timer<em>›</em></span><hr><span>Show Menu</span><span>Hide Floating Display</span></div><div class="sub"><span>5 min</span><span>10 min</span><span>25 min</span><span>45 min</span><hr><span>Recent (15m)</span></div></div><h3>Right-click</h3><p>Opens a menu with <b>Restart</b>, <b>Show Menu</b> and <b>Hide Floating Display</b>, plus <b>Start Timer</b> with your enabled presets and recent duration. Your selection immediately replaces any running or paused timer.</p></div>
+        </div>
+        <p>Hide or show it with <kbd>⌘F</kbd> or the <b>…</b> menu. Once hidden, it comes back when you start or restart a timer, but not when you resume a paused one. For manual control, turn off <b>Show when a timer starts</b> under <b>Floating display</b> in Settings.</p>
+      </section>
+
+      <section id="settings">
+        <h2>Settings</h2>
+        <p>Open <b>… → Settings</b> (or press <kbd>⌘,</kbd>).</p>
+        <div class="cards">
+          <div class="card"><h3>Presets</h3><p>Up to four, set to 5, 10, 25 and 45 minutes by default. Clear a field, or right-click it and choose <b>Clear preset</b>, to hide a slot. The first three show as pills; all of them appear in the <b>…</b> menu.</p></div>
+          <div class="card"><h3>When time is up</h3><p>Turn on <b>Play sound</b> and pick Classic, Bloom, Drop, Wood, Crystal, Zen, Pulse or Ripple. Press play or release the volume slider to preview.</p></div>
+          <div class="card"><h3>Silence &amp; dismiss</h3><p><b>Silence after</b> mutes the alarm after 10 seconds. <b>Dismiss after</b> closes the finished timer after 30 seconds. Both are on by default and adjustable from 1 to 300 seconds.</p></div>
+          <div class="card"><h3>Menu bar</h3><p>Choose a compact clock icon or countdown text like <code>10:00</code>.</p></div>
+          <div class="card"><h3>Appearance</h3><p>Floating font size 20–72 pt (20 by default) and opacity 25–100%. <b>Increase contrast</b> is on by default.</p></div>
+          <div class="card"><h3>Launch at login</h3><p>Move Pomo to Applications first. macOS may ask you to approve it in <b>System Settings → General → Login Items</b>.</p></div>
+        </div>
+      </section>
+
+      <section id="shortcuts">
+        <h2>Keyboard shortcuts</h2>
+        <p>See them all in <b>Settings → Shortcuts</b>. To change the global shortcut, click it and press Control or Option with a letter or number (Shift or Command optional). Click × to disable it, or Reset to restore the default.</p>
+        <div class="tbl stack"><table>
+          <tr><th>Shortcut</th><th>Action</th></tr>
+          <tr><td><kbd>⌃⌥T</kbd></td><td>Open Pomo from any app. This is the only global shortcut.</td></tr>
+          <tr><td><kbd>⌘1</kbd>–<kbd>⌘4</kbd></td><td>Start the matching preset slot. Empty slots are skipped without renumbering.</td></tr>
+          <tr><td><kbd>⌘R</kbd></td><td>Start the recent duration.</td></tr>
+          <tr><td><kbd>⇧⌘R</kbd></td><td>Restart at the original duration.</td></tr>
+          <tr><td><kbd>⌘⌫</kbd></td><td>Cancel the timer.</td></tr>
+          <tr><td><kbd>⌘F</kbd></td><td>Show or hide the floating display.</td></tr>
+          <tr><td><kbd>⌘+</kbd> / <kbd>⌘=</kbd> <kbd>⌘−</kbd></td><td>Add or subtract five minutes. Subtracting with five or fewer minutes left finishes the timer. Adding after the alarm starts five new minutes.</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Start, pause, resume or dismiss the alarm, when you’re not typing.</td></tr>
+          <tr><td><kbd>Return</kbd></td><td>Start a typed duration.</td></tr>
+          <tr><td><kbd>Escape</kbd></td><td>Close the panel and discard any draft. A running timer continues.</td></tr>
+          <tr><td><kbd>⌘,</kbd></td><td>Open Settings.</td></tr>
+          <tr><td><kbd>⌘Q</kbd></td><td>Quit Pomo and stop the running timer.</td></tr>
+        </table></div>
+        <p>Most shortcuts work while the timer panel has focus. Time adjustments keep paused timers paused.</p>
+      </section>
+
+      <section id="updates">
+        <h2>Updates</h2>
+        <p>Pomo checks GitHub for new releases at launch and once a day while it’s open, skipping checks made within the last 24 hours. These requests include no timer data. Turn off automatic checks or choose <b>Check Now</b> in <b>Settings → General → Updates</b>.</p>
+        <p>When a newer version is available, open the idle timer and choose <b>Download</b>, or use <b>Update Now</b> in Settings. Dismissing the notice hides it for that version only. When your timer is done, quit Pomo, open the downloaded DMG, drag Pomo into Applications, choose Replace, and reopen it.</p>
+        <p>If a check fails, Pomo keeps the last available update in Settings. Choose <b>Try again</b> or <b>Update Now</b>.</p>
+      </section>
+
+      <section id="lost">
+        <h2>Can’t find the timer?</h2>
+        <ul>
+          <li>Open Pomo again from Applications to reveal the running timer. If the menu bar item is hidden, the panel can still open near the top-right corner of your screen.</li>
+          <li>With multiple displays, check the other display’s menu bar.</li>
+          <li>If the menu bar is crowded, choose <b>compact</b> in Settings or hide other menu bar items.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+(function(){var links=[].slice.call(document.querySelectorAll('.toc a')),secs=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1))});
+function set(i){links.forEach(function(a,j){a.classList.toggle('cur',j===i);if(j===i)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')})}
+function upd(){var y=window.innerHeight*.3,idx=-1;secs.forEach(function(s,i){if(s.getBoundingClientRect().top<=y)idx=i});if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4)idx=secs.length-1;set(idx)}
+addEventListener('scroll',upd,{passive:true});addEventListener('resize',upd);upd()})();
+</script>
+<footer>
+  <div>Works offline. No accounts or tracking.</div>
+  <a href="https://github.com/julhoang/pomo/releases">Release notes ↗</a>
+</footer>
+<small class="credit">Built with ❣️ by <a href="https://www.juliahoang.com/">Julia Hoang</a></small>
+</body>
+</html>
