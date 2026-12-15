@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### ✨ New features
+
+### 🔧 Improvements
+
+### 🐛 Bug fixes
+
 ## [1.1.3](https://github.com/julhoang/pomo/releases/tag/v1.1.3)
 
 ### 🔧 Improvements

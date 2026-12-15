@@ -13,6 +13,62 @@ import sys
 
 REPO = "julhoang/pomo"
 FILES = ("Pomo.dmg", "Pomo-Website.dmg", "Pomo.dmg.sha256")
+CHANGELOG = Path("CHANGELOG.md")
+CATEGORIES = ("### ✨ New features", "### 🔧 Improvements", "### 🐛 Bug fixes")
+UNRELEASED = "# Changelog\n\n## Unreleased\n\n"
+
+
+def split_changelog(text):
+    pending, separator, history = text.partition("\n## [")
+    if not pending.startswith(UNRELEASED) or not separator or "\n## Unreleased" in history:
+        raise ValueError("Expected Unreleased followed by versioned changelog entries.")
+    sections = re.split(r"^(### .+)$", pending[len(UNRELEASED):], flags=re.MULTILINE)
+    if sections[0].strip() or tuple(sections[1::2]) != CATEGORIES:
+        raise ValueError("Keep the three Unreleased headings in their original order.")
+    entries = []
+    for heading, body in zip(CATEGORIES, sections[2::2]):
+        if body.strip():
+            if not body.strip().startswith("- "):
+                raise ValueError(f"Expected a bullet under {heading}.")
+            entries.append(f"{heading}\n\n{body.strip()}")
+    return "\n\n".join(entries), "## [" + history
+
+
+def version_heading(tag):
+    return f"## [{tag[1:]}](https://github.com/{REPO}/releases/tag/{tag})"
+
+
+def finalize_changelog(text, tag):
+    entries, history = split_changelog(text)
+    if not entries:
+        raise ValueError("Add a user-facing change under Unreleased first.")
+    if any(line.startswith(f"## [{tag[1:]}]") for line in history.splitlines()):
+        raise ValueError(f"{tag} already appears in the changelog.")
+    template = UNRELEASED + "\n\n".join(CATEGORIES)
+    return f"{template}\n\n{version_heading(tag)}\n\n{entries}\n\n{history}"
+
+
+def release_notes(text, tag, notarize):
+    pending, history = split_changelog(text)
+    latest = history.partition("\n## ")[0]
+    heading, _, body = latest.partition("\n")
+    if pending or heading != version_heading(tag) or not re.search(r"^- ", body, re.MULTILINE):
+        raise ValueError(f"Finalize the changelog for {tag} before preparing the release.")
+    notes = body.strip() + """
+
+### Installation
+
+Download **Pomo.dmg** for macOS 13 or later on Apple Silicon or Intel. Open the disk image and drag Pomo into Applications.
+
+To verify the download, save `Pomo.dmg.sha256` alongside `Pomo.dmg` and run `shasum -a 256 -c Pomo.dmg.sha256` in that folder.
+"""
+    if not notarize:
+        notes += """
+### First launch
+
+This build is ad hoc signed and has not been notarized by Apple. If macOS can’t verify the developer, follow [Apple’s guidance](https://support.apple.com/en-us/102445). Verify the download before choosing **System Settings → Privacy & Security → Open Anyway**. Stop if macOS reports malware or damage.
+"""
+    return notes
 
 
 def output(*args):
@@ -42,6 +98,8 @@ def digest(path):
 
 
 def prepare(tag, sha, folder, notarize):
+    changelog = CHANGELOG.read_text()
+    notes = release_notes(changelog, tag, notarize)
     ref = f"refs/tags/{tag}"
     if output("git", "ls-remote", "--tags", f"https://github.com/{REPO}.git", ref):
         raise SystemExit("Remote tag already exists. Choose a new version.")
@@ -59,7 +117,12 @@ def prepare(tag, sha, folder, notarize):
     checksum = digest(image)
     (folder / FILES[2]).write_text(f"{checksum}  Pomo.dmg\n")
     (folder / "build.json").write_text(json.dumps({"commit": sha, "sha256": checksum}))
-    print(f"Review {folder} and write release-notes.md there before publishing.")
+    notes_path = folder / "release-notes.md"
+    if not notes_path.exists() or notes_path.read_text() == release_notes(changelog, tag, not notarize):
+        notes_path.write_text(notes)
+    elif notes_path.read_text() != notes:
+        print(f"Preserved edited {notes_path}. Review the changes and signing instructions.")
+    print(f"Review {folder} including release-notes.md before publishing.")
 
 
 def publish(tag, sha, folder):
@@ -86,22 +149,26 @@ def publish(tag, sha, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "prepare", "publish"])
+    parser.add_argument("action", choices=["changelog", "check", "prepare", "publish"])
     parser.add_argument("--notarize", action="store_true", help="Sign and notarize during preparation")
     args = parser.parse_args()
     if args.notarize and args.action != "prepare":
         parser.error("--notarize only applies to prepare")
     os.chdir(Path(__file__).resolve().parents[1])
+    version = plistlib.loads(Path("Resources/Info.plist").read_bytes())["CFBundleShortVersionString"]
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise SystemExit("Expected a three-part app version.")
+    tag = "v" + version
+    if args.action == "changelog":
+        CHANGELOG.write_text(finalize_changelog(CHANGELOG.read_text(), tag))
+        print(f"Finalized {tag}. Review and commit CHANGELOG.md with Resources/Info.plist.")
+        return
     sha = output("git", "rev-parse", "HEAD")
     require_ci(sha)
     if args.action == "check":
         return
     if output("git", "status", "--porcelain"):
         raise SystemExit("Commit or set aside local edits before releasing.")
-    version = plistlib.loads(Path("Resources/Info.plist").read_bytes())["CFBundleShortVersionString"]
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise SystemExit("Expected a three-part app version.")
-    tag = "v" + version
     folder = Path("dist") / tag
     if args.action == "prepare":
         prepare(tag, sha, folder, args.notarize)

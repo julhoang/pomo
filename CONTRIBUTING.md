@@ -35,7 +35,7 @@ For a new interaction, describe what the user should see and how to test it. For
 - [ ] For UI changes, check both appearances, keyboard controls and relevant accessibility settings.
 - [ ] For changes to timer state or preferences, verify existing saved data still loads.
 - [ ] For performance-sensitive changes, compare equivalent builds and explain any regressions.
-- [ ] Update the [user guide](USER_GUIDE.md) when controls or behavior change. Record user-facing changes for the next [changelog](CHANGELOG.md) entry.
+- [ ] Update the [user guide](USER_GUIDE.md) when controls or behavior change. Add a bullet for each user-facing change under [Unreleased](CHANGELOG.md#unreleased) in the same commit.
 
 ## Send a change
 
@@ -45,14 +45,20 @@ For a new interaction, describe what the user should see and how to test it. For
 
 For bugs, include the shortest steps that reproduce the problem. Report security issues [privately](SECURITY.md).
 
+## Changelog
+
+Write each bullet from the user’s perspective. Use **✨ New features** for new capabilities, **🔧 Improvements** for refinements and **🐛 Bug fixes** for corrected behavior. Keep all three headings under Unreleased, even when empty. Skip internal tooling and refactors that leave behavior unchanged.
+
+The local `changelog` command moves those bullets into the version from `Resources/Info.plist`, omits empty categories from the versioned entry and resets Unreleased. It stops if there are no changes or that version already exists. It does not create a commit or tag.
+
 ## Release Pomo
 
 Use the release script from a clean checkout with GitHub CLI authenticated. It checks the latest push run of `ci.yml` for the exact commit at the tip of GitHub's `main`. Missing, pending, canceled or failed checks stop the release. If GitHub is unavailable, retry when it is back.
 
-1. Update the version and build number in `Resources/Info.plist`, update the changelog and run the local tests above. Commit and push to main without a tag.
+1. Update the version and build number in `Resources/Info.plist`. Run `python3 Scripts/release.py changelog` locally, review the entry and run `Scripts/validate.sh`. Commit the version and changelog together and push to main without a tag.
 2. Wait for [CI](https://github.com/julhoang/pomo/actions/workflows/ci.yml) to pass. Run `python3 Scripts/release.py check` to check readiness without changing anything.
 3. Run `python3 Scripts/release.py prepare` for an ad hoc build or use the notarized option below. This checks CI, creates a local annotated tag from the app version, builds both architectures and smoke-tests the mounted image.
-4. Review the files in `dist/vX.Y.Z/` and add `release-notes.md` there. For ad hoc builds include the [first-launch warning](USER_GUIDE.md#installation). Test installation on a clean Mac.
+4. Review `dist/vX.Y.Z/release-notes.md` alongside the packaged files. Preparation generates notes from the matching changelog entry and adds installation instructions. Repeated preparation preserves manual edits, so check the [first-launch warning](USER_GUIDE.md#installation) matches the signing method. Test installation on a clean Mac.
 5. When ready to publish, run `python3 Scripts/release.py publish`. It rechecks CI, the tag and the prepared files, pushes the tag and publishes the release as Latest with `Pomo.dmg`, the identical `Pomo-Website.dmg` and `Pomo.dmg.sha256`.
 
 Use this script for all releases. Publishing directly from GitHub or with raw CLI commands bypasses these checks. The workflow triggered by publication checks the published package size after the fact. Leave existing release tags and downloads intact.

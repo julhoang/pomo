@@ -14,6 +14,47 @@ GREEN = dict(head_sha=SHA, head_branch="main", event="push", status="completed",
              conclusion="success", html_url="https://example.com/run")
 
 
+HISTORY = """## [1.0.0](https://github.com/julhoang/pomo/releases/tag/v1.0.0)
+
+### ✨ New features
+
+- Previous release.
+"""
+EMPTY = release.UNRELEASED + "\n\n".join(release.CATEGORIES) + "\n\n" + HISTORY
+PENDING = EMPTY.replace("### 🐛 Bug fixes", "### 🐛 Bug fixes\n\n- Fixed **pause**.\n  More detail.")
+
+
+class ChangelogTests(unittest.TestCase):
+    def test_rollover_preserves_history_and_resets_all_categories(self):
+        result = release.finalize_changelog(PENDING, TAG)
+        self.assertTrue(result.startswith(EMPTY.removesuffix(HISTORY) + release.version_heading(TAG)))
+        self.assertTrue(result.endswith(HISTORY))
+        self.assertEqual(result.count("Fixed **pause**."), 1)
+        notes = release.release_notes(result, TAG, False)
+        self.assertTrue(notes.startswith("### 🐛 Bug fixes\n\n- Fixed **pause**.\n  More detail."))
+        for excluded in ("Previous release", "New features", "Improvements", "Unreleased"):
+            self.assertNotIn(excluded, notes)
+        self.assertIn("First launch", notes)
+        signed = release.release_notes(result, TAG, True)
+        self.assertNotIn("First launch", signed)
+        self.assertIn("Pomo.dmg.sha256", signed)
+
+    def test_reject_empty_duplicate_and_malformed_entries(self):
+        for text in (EMPTY, PENDING.replace("Bug fixes", "Other"), PENDING.replace("- Fixed", "Fixed")):
+            with self.assertRaises(ValueError):
+                release.finalize_changelog(text, TAG)
+        with self.assertRaises(ValueError):
+            release.finalize_changelog(PENDING, "v1.0.0")
+
+    def test_prepare_requires_latest_version_and_no_pending_changes(self):
+        for text, tag in ((EMPTY, TAG), (PENDING, "v1.0.0")):
+            with self.assertRaises(ValueError):
+                release.release_notes(text, tag, False)
+
+    def test_repository_changelog_format(self):
+        release.split_changelog((Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text())
+
+
 class ReleaseTests(unittest.TestCase):
     def test_only_successful_main_push_for_exact_sha(self):
         with patch.object(release, "api", side_effect=[MAIN, {"workflow_runs": [GREEN]}]):
@@ -52,8 +93,16 @@ class ReleaseTests(unittest.TestCase):
             image = Path(tmp) / "Pomo-9.8.7-local-preview.dmg"
             image.write_bytes(b"verified build")
             output.side_effect = ["", ""]
-            release.prepare(TAG, SHA, folder, False)
-            (folder / "release-notes.md").write_text("Test notes")
+            changelog = Path(tmp) / "CHANGELOG.md"
+            changelog.write_text(release.finalize_changelog(PENDING, TAG))
+            with patch.object(release, "CHANGELOG", changelog):
+                release.prepare(TAG, SHA, folder, False)
+                notes = folder / "release-notes.md"
+                self.assertIn("Fixed **pause**", notes.read_text())
+                notes.write_text("Edited notes")
+                output.side_effect = ["", ""]
+                release.prepare(TAG, SHA, folder, False)
+                self.assertEqual(notes.read_text(), "Edited notes")
             run.reset_mock()
             output.side_effect = None
             output.return_value = "other"

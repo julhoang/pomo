@@ -38,5 +38,6 @@ Use isolated validation preferences. Keep builds, renders and reports under `dis
 ## Finish and release
 
 - Review the diff and run `git diff --check`. Follow the [definition of done](CONTRIBUTING.md#definition-of-done). Report checks run, skipped checks and remaining risks.
+- Include user-facing changes in [Unreleased](CHANGELOG.md#unreleased) in the same commit. Follow the [changelog workflow](CONTRIBUTING.md#changelog) before the version commit.
 - Treat committing, pushing, preparing a release and publishing as separate actions. Follow the user's requested scope.
 - Follow [Release Pomo](CONTRIBUTING.md#release-pomo) for every release. Push the version commit to `main` without a tag. Wait for CI on that exact commit before using `Scripts/release.py` to prepare or publish. Never move published tags or replace published assets.
