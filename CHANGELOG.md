@@ -6,6 +6,8 @@
 
 ### 🔧 Improvements
 
+- You can omit the final `s` in durations such as `4m30` and `1h4m30`.
+
 ### 🐛 Bug fixes
 
 ## [1.1.3](https://github.com/julhoang/pomo/releases/tag/v1.1.3)

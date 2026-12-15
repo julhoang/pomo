@@ -116,8 +116,9 @@ public struct Countdown: Codable, Equatable {
     private static let hoursMinutes = try! NSRegularExpression(
         pattern: #"^(\d+)\s*\#(hourUnit)\s*(\d+)\s*(?:\#(minuteUnit))?$"#
     )
+    // Match plain minutes and hoursMinutes first so only a minute unit implies trailing seconds.
     private static let durationWithSeconds = try! NSRegularExpression(
-        pattern: #"^(?:(\d+)\s*\#(hourUnit)\s*)?(?:(\d+)\s*\#(minuteUnit)\s*)?(\d+)\s*\#(secondUnit)$"#
+        pattern: #"^(?:(\d+)\s*\#(hourUnit)\s*)?(?:(\d+)\s*\#(minuteUnit)\s*)?(\d+)(?:\s*\#(secondUnit))?$"#
     )
     private static let endTime = try! NSRegularExpression(pattern: #"^until\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$"#)
 

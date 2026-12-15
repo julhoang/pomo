@@ -187,7 +187,7 @@ check("Expanded and compact duration labels") {
     try expect(DurationText.compact(3605) == "1h5s")
     try expect(DurationText.compact(3661) == "1h1m1s")
     for (input, expected) in [
-        ("5m", "5 min"), ("30s", "30 sec"), ("1h", "1 hr"),
+        ("4m30", "4 min 30 sec"), ("5m", "5 min"), ("30s", "30 sec"), ("1h", "1 hr"),
         ("1h30", "1 hr 30 min"), ("90m", "1 hr 30 min"), ("1h10m", "1 hr 10 min"),
         ("1m30s", "1 min 30 sec"), ("1h59s", "1 hr 59 sec"), ("1h30m15s", "1 hr 30 min 15 sec")
     ] {
@@ -202,14 +202,15 @@ check("Duration entry and validation") {
         try expect(Countdown.parse(invalid) == nil, "Should reject \(invalid)")
     }
 }
-check("Duration entry accepts recent pill labels with seconds") {
+check("Duration entry accepts explicit and implied seconds") {
     for (input, output) in [
-        ("1m30s", 90.0), ("1h5s", 3605), ("1h1m1s", 3661),
+        ("4m30", 270.0), ("4m5", 245), ("1h4m30", 3870), ("1h2m3", 3723),
+        ("1m30s", 90), ("1h5s", 3605), ("1h1m1s", 3661),
         ("1 hr 2 mins 3 secs", 3723), ("167h59m59s", Countdown.maximumDuration - 1)
     ] {
         try expect(Countdown.parse(input) == output, "Incorrect parsing for \(input)")
     }
-    for invalid in ["168h1s", "1h2m3", "1m2h3s", "1m2m3s"] {
+    for invalid in ["168h1s", "168h0m1", "4m30m", "4m3 0", "1m2h3s", "1m2m3s"] {
         try expect(Countdown.parse(invalid) == nil, "Should reject \(invalid)")
     }
 }
